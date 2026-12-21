@@ -1,6 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/AuthContext";
 import { useAsync } from "../lib/hooks";
+import { useToast } from "../lib/ToastContext";
+import { useWatch } from "../lib/WatchContext";
 import type { ProductCard as Card, ProductList } from "../lib/types";
 import { money, mediaUrl } from "../lib/format";
 import { Countdown, URGENT_MS } from "./Countdown";
@@ -12,48 +15,65 @@ function stockLabel(stock: number | null): { text: string; cls: string } {
   return { text: "In stock", cls: "stock-ok" };
 }
 
-export function ProductCardView({ card }: { card: Card }) {
+/** Save or unsave a listing. Sits over the photograph; sends signed-out visitors to log in first. */
+export function WatchPin({ id, title }: { id: number; title: string }) {
+  const { user } = useAuth();
+  const watch = useWatch();
+  const { toast } = useToast();
+  const nav = useNavigate();
+  const loc = useLocation();
+  const on = watch.has(id);
+  const press = async () => {
+    if (!user) return nav(`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`);
+    try {
+      const now = await watch.toggle(id);
+      toast(now ? "Added to your watchlist" : "Removed from your watchlist", "success");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not update your watchlist", "error");
+    }
+  };
+  return (
+    <button type="button" className={`watch-pin ${on ? "on" : ""}`} aria-pressed={on} aria-label={`${on ? "Stop watching" : "Watch"} ${title}`} onClick={press}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+      </svg>
+    </button>
+  );
+}
+
+export function ProductCardView({ card, feature = false }: { card: Card; feature?: boolean }) {
   const isAuction = card.listing_type !== "fixed";
   const live = isAuction && card.status === "active";
   const price = isAuction
     ? (card.bid_count > 0 ? card.current_bid : card.starting_price) ?? card.display_price
     : card.price ?? card.display_price;
   const stock = stockLabel(card.stock);
+  const left = live && card.end_at ? new Date(card.end_at).getTime() - Date.now() : Infinity;
 
   return (
-    <article className="card">
-      <Link to={`/p/${card.id}`} className="card-link" aria-label={card.title}>
-        <div className="card-img">
+    <article className={`card ${feature ? "card-feature" : ""}`}>
+      <div className="card-img">
+        <Link to={`/p/${card.id}`} className="card-media" aria-label={card.title} tabIndex={-1}>
           <img src={mediaUrl(card.image)} alt="" loading="lazy" />
-          {isAuction && <span className={`ribbon ${live ? "live" : ""}`}>{live ? "Live auction" : card.status === "closed_sold" ? "Sold" : "Ended"}</span>}
-        </div>
-        <div className="card-body">
-          {card.category && <div className="card-cat">{card.category}</div>}
-          <h3 className="card-title">{card.title}</h3>
-          <div className="card-price">
-            <strong>{money(price)}</strong>
-            {isAuction && <span className="label">{card.bid_count > 0 ? "current bid" : "starting bid"}</span>}
-          </div>
-          {isAuction ? (
-            <div className="card-meta">
-              <span>
-                {card.bid_count} {card.bid_count === 1 ? "bid" : "bids"}
-              </span>
-              {live ? (
-                <span className="chip-time">
-                  <Countdown endAt={card.end_at} /> left
-                </span>
-              ) : (
-                <span>{card.status === "closed_sold" ? "Sold" : "Ended"}</span>
-              )}
-            </div>
-          ) : (
-            <div className="card-meta">
-              <span className={stock.cls}>{stock.text}</span>
-              <span>Buy now</span>
-            </div>
-          )}
-        </div>
+        </Link>
+        {isAuction && <span className={`card-status ${live ? "live" : ""}`}>{live ? "Live auction" : card.status === "closed_sold" ? "Sold" : "Ended"}</span>}
+        {live && (
+          <span className={`card-clock ${left <= URGENT_MS ? "urgent" : ""}`}>
+            <Countdown endAt={card.end_at} /> left
+          </span>
+        )}
+        {!isAuction && stock.text && <span className={`card-clock ${stock.cls}`}>{stock.text}</span>}
+        <WatchPin id={card.id} title={card.title} />
+      </div>
+      <Link to={`/p/${card.id}`} className="card-text">
+        {card.category && <span className="card-cat">{card.category}</span>}
+        <h3 className="card-title">{card.title}</h3>
+        <span className="card-price">
+          <strong>{money(price)}</strong>
+          <span className="label">
+            {isAuction ? (card.bid_count > 0 ? `${card.bid_count} ${card.bid_count === 1 ? "bid" : "bids"}` : "no bids yet") : "buy now"}
+          </span>
+        </span>
       </Link>
     </article>
   );
@@ -65,10 +85,9 @@ export function CardSkeletons({ n = 8 }: { n?: number }) {
       {Array.from({ length: n }, (_, i) => (
         <div className="card skeleton-card" key={i}>
           <div className="skeleton card-img" />
-          <div className="card-body">
+          <div className="card-text">
             <div className="skeleton line short" />
             <div className="skeleton line" />
-            <div className="skeleton line short" />
           </div>
         </div>
       ))}
@@ -76,7 +95,7 @@ export function CardSkeletons({ n = 8 }: { n?: number }) {
   );
 }
 
-/** The four auctions that end first: a compact ledger, not another grid of cards. */
+/** The four auctions that end first: a compact ledger used on the browse page. */
 export function ClosingSoon() {
   const { data } = useAsync<ProductList>(
     (s) => api.products({ listing_type: "auction", sort: "ending_soon", page: 1, limit: 4 }, s),
@@ -99,7 +118,7 @@ export function ClosingSoon() {
               <span>
                 <span className="closing-title">{c.title}</span>
                 <span className="closing-meta">
-                  {money(price)} · {c.bid_count} {c.bid_count === 1 ? "bid" : "bids"}
+                  {money(price)}, {c.bid_count} {c.bid_count === 1 ? "bid" : "bids"}
                 </span>
               </span>
               <span className={`closing-time ${left <= URGENT_MS ? "urgent" : ""}`}>

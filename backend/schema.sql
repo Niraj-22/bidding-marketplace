@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS products (
                   CHECK (status IN ('active', 'closed_sold', 'closed_unsold')),
 
     embedding     vector(384),
+    featured      boolean     NOT NULL DEFAULT false,   -- the editor's pick for the home page cover
     created_at    timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT products_fixed_shape CHECK (
@@ -67,6 +68,8 @@ CREATE TABLE IF NOT EXISTS products (
         reserve_price IS NULL OR reserve_price >= starting_price),
     CONSTRAINT products_leader_matches_bid CHECK ((current_bid IS NULL) = (leader_id IS NULL))
 );
+-- databases created before the featured flag existed get it on the next start
+ALTER TABLE products ADD COLUMN IF NOT EXISTS featured boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS products_status_end_idx ON products (status, end_at);
 CREATE INDEX IF NOT EXISTS products_category_idx ON products (category_id);
 CREATE INDEX IF NOT EXISTS products_fts_idx ON products

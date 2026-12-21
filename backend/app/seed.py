@@ -13,11 +13,41 @@ import logging
 import secrets
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from app import db
 from app.security import hash_password
 
 log = logging.getLogger("seed")
+
+# Real photographs (openly licensed, see /credits) are attached by listing title. Titles are matched in
+# order, so a more specific entry must come before a general one. A listing with no matching photo,
+# or a photo that was never downloaded, keeps the generated placeholder.
+PHOTO_BY_TITLE = [
+    ("Wireless Headphones", "headphones"), ("Mechanical Keyboard", "keyboard"), ("4K IPS Monitor", "monitor"),
+    ("Bluetooth Speaker", "speaker"), ("GaN Charger", "charger"), ("Red Leather Three-Seater", "red-sofa"),
+    ("Teak Dining Table", "dining-table"), ("Mesh Office Chair", "office-chair"), ("Walnut Bookshelf", "bookshelf"),
+    ("Leather Jacket", "leather-jacket"), ("Silk Saree", "saree"), ("Canvas Sneakers", "canvas-sneakers"),
+    ("Cast Iron Skillet", "skillet"), ("Espresso Machine", "espresso"), ("Air Fryer", "air-fryer"),
+    ("Road Bike Helmet", "bike-helmet"), ("Yoga Mat", "yoga-mat"), ("Dumbbell", "dumbbells"),
+    ("Sherlock Holmes", "sherlock-book"), ("Chess Set", "chess-set"),
+    ("Omega Seamaster", "omega-watch"), ("Seiko Automatic", "omega-watch"), ("Omega De Ville", "omega-watch"),
+    ("First-Edition Novel", "first-edition"), ("Gaming Laptop", "gaming-laptop"),
+    ("Mid-Century Armchair", "armchair"), ("Teak Mid-Century Lounge Chair", "armchair"),
+    ("Diamond Solitaire Ring", "diamond-ring"), ("Brass Telescope", "telescope"),
+    ("Limited-Edition Sneakers", "sneakers"), ("Acoustic Guitar", "guitar"), ("Persian Rug", "rug"),
+    ("Wool Rug", "rug"), ("Mountain Bike", "mountain-bike"), ("Chesterfield Sofa", "chesterfield"),
+    ("Smartwatch", "smartwatch"), ("Silver Tea Set", "tea-set"), ("Stamp Collection", "stamps"),
+]
+_MANIFEST_PATH = Path(__file__).with_name("photo_manifest.json")
+PHOTO_COUNTS: dict[str, int] = json.loads(_MANIFEST_PATH.read_text()) if _MANIFEST_PATH.exists() else {}
+
+
+def photo_urls(title: str) -> list[str]:
+    for needle, slug in PHOTO_BY_TITLE:
+        if needle.lower() in title.lower():
+            return [f"/photos/{slug}-{i}.jpg" for i in range(PHOTO_COUNTS.get(slug, 0))]
+    return []
 
 TEST_USERS = [
     ("admin@market.dev", "Asha Admin", "Admin123!", "admin"),
@@ -159,7 +189,7 @@ CATALOGUE = [
          tags=["armchair", "leather", "mid-century", "vintage"], bids=[(3, 9000)]),
 
     # ------------------------------------------------------------ longer auctions
-    dict(cat="Watches & Jewellery", title="Diamond Solitaire Ring, 0.5 ct", kind="auction",
+    dict(cat="Watches & Jewellery", title="Diamond Solitaire Ring, 0.5 ct", kind="auction", featured=True,
          start=45000, inc=1000, reserve=70000, ends=6 * 60,
          desc="18k white gold solitaire with a 0.5 carat round brilliant diamond, VS2 clarity, "
               "G colour. Comes with its certificate and a presentation box.",
@@ -320,14 +350,16 @@ async def seed(reset: bool = False) -> None:
                     starting_price=it["start"], min_increment=it["inc"],
                     reserve_price=it.get("reserve"), buy_now_price=it.get("buy_now"),
                     start_at=start, end_at=end)
+            if it.get("featured"):
+                cols["featured"] = True
             names = list(cols)
             pid = (await (await conn.execute(
                 f"INSERT INTO products ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))}) "
                 "RETURNING id", list(cols.values()))).fetchone())["id"]
-            for n in range(3):
+            urls = photo_urls(it["title"]) or [f"/media/placeholder/{pid}/{n}.svg" for n in range(3)]
+            for n, url in enumerate(urls):
                 await conn.execute(
-                    "INSERT INTO product_images (product_id, url, position) VALUES (%s,%s,%s)",
-                    (pid, f"/media/placeholder/{pid}/{n}.svg", n))
+                    "INSERT INTO product_images (product_id, url, position) VALUES (%s,%s,%s)", (pid, url, n))
 
             ladder = [(ghosts[g], amt) for g, amt in it.get("bids", [])]
             if kind == "closed":

@@ -83,7 +83,7 @@ async def list_products(
     inner = f"""
         SELECT p.id, p.title, p.listing_type, p.price, p.buy_now_price, p.starting_price,
                p.current_bid, p.bid_count, p.start_at, p.end_at, p.status, p.stock,
-               p.created_at, c.name AS category, {_DISPLAY_PRICE} AS display_price,
+               p.created_at, p.featured, c.name AS category, {_DISPLAY_PRICE} AS display_price,
                ({score_sql}) AS score, {dist_sql} AS dist,
                (SELECT url FROM product_images i WHERE i.product_id = p.id
                   ORDER BY position LIMIT 1) AS image
@@ -113,15 +113,20 @@ def card(r: dict) -> dict:
     """Compact listing payload for grid cards."""
     out = {k: r[k] for k in (
         "id", "title", "listing_type", "price", "buy_now_price", "starting_price", "current_bid",
-        "bid_count", "end_at", "status", "stock", "category", "display_price", "image") if k in r}
+        "bid_count", "end_at", "status", "stock", "category", "display_price", "image", "featured") if k in r}
     if r.get("dist") is not None:  # semantic search only: cosine distance, lower = closer
         out["dist"] = round(float(r["dist"]), 4)
     return out
 
 
 async def categories(conn) -> list[dict]:
+    """Categories with their live count and a cover picture: the first image of the most-bid listing."""
     cur = await conn.execute(
-        """SELECT c.id, c.name, count(p.id) FILTER (WHERE """ + _ACTIVE + """) AS active_count
+        """SELECT c.id, c.name, count(p.id) FILTER (WHERE """ + _ACTIVE + """) AS active_count,
+                  (SELECT i.url FROM products p2
+                     JOIN product_images i ON i.product_id = p2.id AND i.position = 0
+                    WHERE p2.category_id = c.id AND p2.status = 'active'
+                    ORDER BY p2.bid_count DESC, p2.id LIMIT 1) AS cover
            FROM categories c LEFT JOIN products p ON p.category_id = c.id
            GROUP BY c.id ORDER BY c.name"""
     )

@@ -30,7 +30,7 @@ function SearchShortcut() {
       <input
         id="hdr-search"
         type="search"
-        placeholder="Search lots and items"
+        placeholder="Search the catalogue"
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
@@ -65,7 +65,7 @@ function UserMenu() {
   if (!user) {
     return (
       <div className="auth-links">
-        <Link className="btn small" to="/login">
+        <Link className="text-link" to="/login">
           Log in
         </Link>
         <Link className="btn small primary" to="/signup">
@@ -151,37 +151,27 @@ export function Layout() {
       <header className="site-header">
         <div className="container header-row">
           <Link to="/" className="logo" aria-label="NC Marketplace, home">
-            NC Marketplace<i aria-hidden="true" />
+            NC Marketplace
           </Link>
+          <nav className="header-links" aria-label="Main">
+            <NavLink to="/browse">Browse</NavLink>
+            <NavLink to="/assistant">Assistant</NavLink>
+            <NavLink to="/watchlist">Watchlist</NavLink>
+            {user?.role === "admin" && <NavLink to="/admin">Sell</NavLink>}
+          </nav>
           <SearchShortcut />
-          <nav className="header-nav" aria-label="Main">
-            <NavLink to="/browse" className="nav-link">
-              Browse
-            </NavLink>
-            <NavLink to="/assistant" className="nav-link">
-              Assistant
-            </NavLink>
+          <div className="header-actions">
             {user && (
-              <NavLink to="/bids" className="nav-link">
-                My bids
-              </NavLink>
-            )}
-            {user?.role === "admin" && (
-              <NavLink to="/admin" className="nav-link">
-                Sell
-              </NavLink>
-            )}
-            {user && (
-              <Link to="/notifications" className="cart-link" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <Link to="/notifications" className="icon-link" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
                   <path d="M10 20a2 2 0 0 0 4 0" />
                 </svg>
                 {unread > 0 && <span className="cart-badge">{unread > 9 ? "9+" : unread}</span>}
               </Link>
             )}
-            <Link to="/cart" className="cart-link" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <Link to="/cart" className="icon-link" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <circle cx="9" cy="20" r="1.5" />
                 <circle cx="18" cy="20" r="1.5" />
                 <path d="M2 3h3l2.7 11.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6" />
@@ -189,24 +179,37 @@ export function Layout() {
               {count > 0 && <span className="cart-badge">{count}</span>}
             </Link>
             <UserMenu />
-          </nav>
+          </div>
         </div>
       </header>
-      <main id="main" className="container main">
+      <main id="main" className={loc.pathname === "/" ? "main-bleed" : "container main"}>
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="container footer-grid">
-          <Link to="/" className="logo">
-            NC Marketplace<i aria-hidden="true" />
-          </Link>
-          <nav className="footer-links" aria-label="Footer">
-            <Link to="/browse">Browse</Link>
-            <Link to="/assistant">Assistant</Link>
-            <Link to="/browse?type=auction&sort=ending_soon">Closing soon</Link>
-            {user?.role === "admin" && <Link to="/admin/new">Create a listing</Link>}
-          </nav>
-          <span className="footer-note">
+        <div className="container">
+          <div className="footer-grid">
+            <div className="footer-brand">
+              <Link to="/" className="logo">
+                NC Marketplace
+              </Link>
+              <p>Live auctions and fixed-price pieces. Every bid is checked, and every clock is kept, by the server.</p>
+            </div>
+            <nav className="footer-col" aria-label="Browse">
+              <h2>Browse</h2>
+              <Link to="/browse">All listings</Link>
+              <Link to="/browse?type=auction&sort=ending_soon">Closing soon</Link>
+              <Link to="/browse?type=fixed">Buy now</Link>
+              <Link to="/assistant">Shopping assistant</Link>
+            </nav>
+            <nav className="footer-col" aria-label="Account">
+              <h2>Account</h2>
+              <Link to="/bids">My bids</Link>
+              <Link to="/watchlist">Watchlist</Link>
+              <Link to="/orders">Orders</Link>
+              {user?.role === "admin" ? <Link to="/admin/new">Create a listing</Link> : <Link to="/signup">Create an account</Link>}
+            </nav>
+          </div>
+          <div className="footer-base">
             <span>Payments are mocked in this demo. No real money moves.</span>
             <span>
               Built by{" "}
@@ -214,7 +217,10 @@ export function Layout() {
                 Niraj Chordia
               </a>
             </span>
-          </span>
+            <span className="photo-credits">
+              Photographs from Wikimedia Commons, credited on the <Link to="/credits">credits page</Link>.
+            </span>
+          </div>
         </div>
       </footer>
     </div>

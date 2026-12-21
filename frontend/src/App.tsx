@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/ui";
 import { AssistantPage } from "./pages/AssistantPage";
+import { CreditsPage } from "./pages/CreditsPage";
 import { CataloguePage } from "./pages/CataloguePage";
 import { LandingPage } from "./pages/LandingPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
@@ -25,6 +26,7 @@ export function App() {
         <Route index element={<LandingPage />} />
         <Route path="browse" element={<CataloguePage />} />
         <Route path="assistant" element={<AssistantPage />} />
+        <Route path="credits" element={<CreditsPage />} />
         <Route path="p/:id" element={<ProductPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />

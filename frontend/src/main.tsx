@@ -4,9 +4,10 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { AuthProvider } from "./lib/AuthContext";
 import { CartProvider } from "./lib/CartContext";
+import { WatchProvider } from "./lib/WatchContext";
 import { ToastProvider } from "./lib/ToastContext";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/bodoni-moda/opsz.css";
+import "@fontsource-variable/dm-sans";
+import "@fontsource/dm-serif-display";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -15,7 +16,9 @@ createRoot(document.getElementById("root")!).render(
       <ToastProvider>
         <AuthProvider>
           <CartProvider>
-            <App />
+            <WatchProvider>
+              <App />
+            </WatchProvider>
           </CartProvider>
         </AuthProvider>
       </ToastProvider>

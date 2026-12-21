@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@fontsource-variable/bodoni-moda": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { streamChat, type ChatTurn } from "../lib/chat";
 import { useDocumentTitle } from "../lib/hooks";
 import type { ChatDone, ProductCard } from "../lib/types";
@@ -43,6 +43,8 @@ export function AssistantPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
+  const [params] = useSearchParams();
+  const asked = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,6 +78,15 @@ export function AssistantPage() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    const q = params.get("q");
+    if (q && !asked.current) {
+      asked.current = true;
+      void send(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

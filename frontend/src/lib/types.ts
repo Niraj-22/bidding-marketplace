@@ -14,9 +14,11 @@ export interface Category {
   id: number;
   name: string;
   active_count: number;
+  cover?: string | null;
 }
 
 export interface ProductCard {
+  featured?: boolean;
   id: number;
   title: string;
   listing_type: ListingType;
