@@ -52,7 +52,7 @@ docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:mark
 
 Vercel (React app) + Render (API container) + Neon (Postgres/pgvector), because the API needs a background closer, a long-lived
 `LISTEN` connection and a local embedding model that serverless functions cannot provide. Steps: [docs/deploy.md](docs/deploy.md).
-Hosted demo URL: _deploying_ (API: https://marketplace-api-o9ex.onrender.com).
+**Live demo: https://bidding-marketplace.vercel.app** (API: https://marketplace-api-o9ex.onrender.com). The free API host sleeps when idle, so the first load can take about a minute. Same seeded accounts as above; on the live site an admin can press **Reset demo data** on the Sell page to restart the short-lived auctions.
 
 ## Architecture
 

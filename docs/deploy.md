@@ -33,6 +33,9 @@ page read also closes an expired auction, so results stay correct. Before a demo
 1. Edit `frontend/vercel.json` and replace `REPLACE-WITH-YOUR-API-HOST.onrender.com` (twice) with your Render host.
 2. From `frontend/`: `npx vercel` (log in, accept the defaults; project root is `frontend`), then `npx vercel --prod`.
    Or import the repo in the Vercel dashboard with **Root Directory = `frontend`**.
+   **Gotcha:** if the project is connected to the GitHub repo (the CLI does this when linking), every push triggers a build
+   from the repo root, where there is no `package.json`, and fails with `ENOENT .../package.json`. Fix: set the project's Root Directory
+   to `frontend` (`npx vercel project update <name> --root-directory frontend`, or Settings -> General), then redeploy.
 3. Open the Vercel URL and log in with the seeded accounts (see the README).
 
 ## 4. After deploying
