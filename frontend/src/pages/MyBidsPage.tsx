@@ -24,7 +24,7 @@ export function MyBidsPage() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="You haven't bid on anything yet">
-          <Link to="/?type=auction&sort=ending_soon">Find an auction to bid on</Link>
+          <Link to="/browse?type=auction&sort=ending_soon">Find an auction to bid on</Link>
         </EmptyState>
       )}
       {data && data.length > 0 && (

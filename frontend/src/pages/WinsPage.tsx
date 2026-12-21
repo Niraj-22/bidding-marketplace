@@ -21,7 +21,7 @@ export function WinsPage() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="No wins yet">
-          Check <Link to="/bids">your bids</Link> or <Link to="/?type=auction&sort=ending_soon">find an auction closing soon</Link>.
+          Check <Link to="/bids">your bids</Link> or <Link to="/browse?type=auction&sort=ending_soon">find an auction closing soon</Link>.
         </EmptyState>
       )}
       {data && data.length > 0 && (

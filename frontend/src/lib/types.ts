@@ -72,6 +72,8 @@ export interface Product {
   my_max_bid?: number | null;
   is_winner?: boolean;
   can_edit?: boolean;
+  watching?: boolean;
+  seller?: { name: string; live_listings: number; completed_sales: number; is_you: boolean };
   reserve_price?: number | null;
 }
 
@@ -234,4 +236,35 @@ export interface AdminListing {
   bid_count: number;
   end_at: string | null;
   category: string | null;
+}
+
+export interface Notification {
+  id: number;
+  kind: "outbid" | "won" | "lost" | "listing_sold" | "listing_unsold";
+  message: string;
+  product_id: number | null;
+  image: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationList {
+  items: Notification[];
+  unread: number;
+}
+
+export interface ListingDraft {
+  source: "ai" | "basic";
+  title: string;
+  description: string;
+  category: string | null;
+  category_id: number | null;
+  tags: string[];
+  specs: Record<string, string>;
+}
+
+export interface ChatDone {
+  source: "ai" | "fallback";
+  products: ProductCard[];
+  cited: number[];
 }

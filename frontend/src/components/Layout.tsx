@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { useCart } from "../lib/CartContext";
+import { useUnread } from "../lib/useUnread";
 
 function SearchShortcut() {
   const nav = useNavigate();
@@ -9,13 +10,13 @@ function SearchShortcut() {
   const [value, setValue] = useState("");
 
   useEffect(() => {
-    if (loc.pathname === "/") setValue(new URLSearchParams(loc.search).get("q") ?? "");
+    if (loc.pathname === "/browse") setValue(new URLSearchParams(loc.search).get("q") ?? "");
   }, [loc.pathname, loc.search]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = value.trim();
-    nav(q ? `/?q=${encodeURIComponent(q)}` : "/");
+    nav(q ? `/browse?q=${encodeURIComponent(q)}` : "/browse");
   };
   return (
     <form className="header-search" role="search" onSubmit={submit}>
@@ -101,6 +102,9 @@ function UserMenu() {
           <Link role="menuitem" to="/bids">
             My bids
           </Link>
+          <Link role="menuitem" to="/watchlist">
+            Watchlist
+          </Link>
           <Link role="menuitem" to="/wins">
             Wins
           </Link>
@@ -112,6 +116,9 @@ function UserMenu() {
               My listings
             </Link>
           )}
+          <Link role="menuitem" to="/profile">
+            Profile
+          </Link>
           <button
             role="menuitem"
             onClick={async () => {
@@ -130,6 +137,7 @@ function UserMenu() {
 export function Layout() {
   const { count } = useCart();
   const { user } = useAuth();
+  const { unread } = useUnread();
   const loc = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -142,13 +150,16 @@ export function Layout() {
       </a>
       <header className="site-header">
         <div className="container header-row">
-          <Link to="/" className="logo" aria-label="Marketplace, home">
-            Marketplace<i aria-hidden="true" />
+          <Link to="/" className="logo" aria-label="NC Marketplace, home">
+            NC Marketplace<i aria-hidden="true" />
           </Link>
           <SearchShortcut />
           <nav className="header-nav" aria-label="Main">
-            <NavLink to="/" end className="nav-link">
+            <NavLink to="/browse" className="nav-link">
               Browse
+            </NavLink>
+            <NavLink to="/assistant" className="nav-link">
+              Assistant
             </NavLink>
             {user && (
               <NavLink to="/bids" className="nav-link">
@@ -159,6 +170,15 @@ export function Layout() {
               <NavLink to="/admin" className="nav-link">
                 Sell
               </NavLink>
+            )}
+            {user && (
+              <Link to="/notifications" className="cart-link" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
+                  <path d="M10 20a2 2 0 0 0 4 0" />
+                </svg>
+                {unread > 0 && <span className="cart-badge">{unread > 9 ? "9+" : unread}</span>}
+              </Link>
             )}
             <Link to="/cart" className="cart-link" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -178,14 +198,23 @@ export function Layout() {
       <footer className="site-footer">
         <div className="container footer-grid">
           <Link to="/" className="logo">
-            Marketplace<i aria-hidden="true" />
+            NC Marketplace<i aria-hidden="true" />
           </Link>
           <nav className="footer-links" aria-label="Footer">
-            <Link to="/">Browse</Link>
-            <Link to="/?type=auction&sort=ending_soon">Closing soon</Link>
+            <Link to="/browse">Browse</Link>
+            <Link to="/assistant">Assistant</Link>
+            <Link to="/browse?type=auction&sort=ending_soon">Closing soon</Link>
             {user?.role === "admin" && <Link to="/admin/new">Create a listing</Link>}
           </nav>
-          <span>Payments are mocked in this demo. No real money moves.</span>
+          <span className="footer-note">
+            <span>Payments are mocked in this demo. No real money moves.</span>
+            <span>
+              Built by{" "}
+              <a href="https://niraj-chordia.vercel.app/" target="_blank" rel="noopener noreferrer">
+                Niraj Chordia
+              </a>
+            </span>
+          </span>
         </div>
       </footer>
     </div>

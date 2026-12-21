@@ -15,6 +15,14 @@ out of stock), 422 rule violation (bid too low, bad input), 429 AI rate limit.
 | `POST /auth/logout` | 204 |
 | `GET /auth/me` | `{id,email,name,role}` or 401 |
 
+| `PATCH /auth/me` `{name}` | updated user |
+| `POST /auth/password` `{current_password,new_password(>=8)}` | 204, or 422 `wrong_password` |
+
+## Notifications and watchlist (login required)
+`GET /notifications` -> `{items:[{id,kind,message,product_id,image,created_at,read_at}],unread}`; kinds: `outbid`, `won`, `lost`, `listing_sold`, `listing_unsold`. Written in the same transaction as the bid or the close that caused them.
+`GET /notifications/unread-count` -> `{unread}`; `POST /notifications/read` `{ids?}` (no ids = mark all) -> 204
+`GET /watchlist` -> `[card]`; `PUT /watchlist/{id}` / `DELETE /watchlist/{id}` -> 204 (you cannot watch your own listing)
+
 ## Catalogue
 `GET /categories` -> `[{id,name,active_count}]`
 
@@ -79,6 +87,10 @@ Show `interpreted` as filter chips; show `notice` as a small banner when present
 `GET /products/{id}/guidance` (auctions) ->
 `{verdict:"low"|"fair"|"high"|null, source:"ai"|"statistics"|"none", reasoning:[string], suggested_max_bid, current_price, comparables:[{id,title,price,kind,dist}], stats:{n,median,p25,p75,min,max}}`
 Always show the reasoning and the comparables; label `source:"statistics"` as "computed from comparable sales".
+
+`POST /ai/chat` `{messages:[{role,content}]}` -> **SSE stream**: `token` events `{t}` as the model writes, then one `done` `{source:"ai"|"fallback",products:[card],cited:[ids]}`. Retrieval-grounded: the model sees only the retrieved listings, and `cited` contains only ids that were really retrieved (the UI shows nothing else as a link).
+
+`POST /admin/ai/listing` `{notes}` (admin) -> `{source:"ai"|"basic",title,description,category,category_id,tags[],specs{}}`: a draft from the seller's rough notes; never adds facts not in the notes; `basic` = rule-based fallback when the model is down.
 
 `POST /admin/ai/pricing` `{title,description,category_id}` -> `{source, suggested_start, suggested_reserve, reasoning[], comparables[], stats}` (seller form helper)
 

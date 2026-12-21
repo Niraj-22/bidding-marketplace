@@ -19,9 +19,12 @@ export function AccountShell({
     <div className="account">
       <nav className="account-nav" aria-label="Your account">
         <NavLink to="/bids">My bids</NavLink>
+        <NavLink to="/watchlist">Watchlist</NavLink>
         <NavLink to="/wins">Wins</NavLink>
         <NavLink to="/orders">Orders</NavLink>
+        <NavLink to="/notifications">Notifications</NavLink>
         {user?.role === "admin" && <NavLink to="/admin">My listings</NavLink>}
+        <NavLink to="/profile">Profile</NavLink>
       </nav>
       <div className="account-main">
         <div className="page-head">

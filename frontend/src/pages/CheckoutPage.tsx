@@ -15,7 +15,7 @@ export function CheckoutPage() {
   if (cart.items.length === 0) {
     return (
       <EmptyState title="Nothing to check out">
-        <Link to="/">Browse the catalogue</Link>
+        <Link to="/browse">Browse the catalogue</Link>
       </EmptyState>
     );
   }

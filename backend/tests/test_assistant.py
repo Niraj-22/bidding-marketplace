@@ -117,3 +117,7 @@ async def test_listing_draft_falls_back_to_the_sellers_own_words(monkeypatch):
 
 async def test_make_fixed_helper_still_importable():
     assert callable(make_fixed) and callable(catalogue.tokenize)
+
+
+def test_citation_matcher_accepts_spaced_markers():
+    assert assistant.CITE.findall("see [#6], [ #31 ], [#  9], \u3010#12\u3011 and (#7)") == ["6", "31", "9", "12", "7"]

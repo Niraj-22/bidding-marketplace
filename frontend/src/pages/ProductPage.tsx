@@ -17,6 +17,38 @@ import { SimilarItems } from "../components/SimilarItems";
 import { Banner, ErrorState, PageLoading } from "../components/ui";
 import { NotFoundPage } from "./NotFoundPage";
 
+function WatchButton({ productId, initial }: { productId: number; initial: boolean }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const nav = useNavigate();
+  const loc = useLocation();
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setOn(initial), [initial, productId]);
+  const toggle = async () => {
+    if (!user) return nav(`/login?next=${encodeURIComponent(loc.pathname)}`);
+    setBusy(true);
+    try {
+      if (on) await api.unwatch(productId);
+      else await api.watch(productId);
+      setOn(!on);
+      toast(on ? "Removed from your watchlist" : "Added to your watchlist", "success");
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className={`watch-btn ${on ? "on" : ""}`} aria-pressed={on} onClick={toggle} disabled={busy}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+      </svg>
+      {on ? "Watching" : "Watch"}
+    </button>
+  );
+}
+
 function FixedPurchase({ product }: { product: Product }) {
   const { user } = useAuth();
   const { refresh } = useCart();
@@ -171,11 +203,11 @@ export function ProductPage() {
   return (
     <div className="product-page">
       <nav className="crumbs" aria-label="Breadcrumb">
-        <Link to="/">Browse</Link>
+        <Link to="/browse">Browse</Link>
         {product.category && (
           <>
             {" / "}
-            <Link to={product.category_id ? `/?category=${product.category_id}` : "/"}>{product.category}</Link>
+            <Link to={product.category_id ? `/browse?category=${product.category_id}` : "/browse"}>{product.category}</Link>
           </>
         )}
       </nav>
@@ -192,7 +224,16 @@ export function ProductPage() {
               </span>
             )}
           </div>
-          {product.category && <div className="lot-cat">{product.category}</div>}
+          <div className="lot-cat">
+            {product.category}
+            {product.seller && !product.seller.is_you && (
+              <span className="seller">
+                Sold by <strong>{product.seller.name}</strong>
+                <span className="muted"> ({product.seller.live_listings} for sale, {product.seller.completed_sales} sold)</span>
+              </span>
+            )}
+          </div>
+          {!product.seller?.is_you && <WatchButton productId={product.id} initial={Boolean(product.watching)} />}
 
           {isAuction ? (
             <div className="paddle">
@@ -220,7 +261,7 @@ export function ProductPage() {
             {product.tags.length > 0 && (
               <div className="chips" aria-label="Tags">
                 {product.tags.map((t) => (
-                  <Link key={t} className="chip" to={`/?q=${encodeURIComponent(t)}`}>
+                  <Link key={t} className="chip" to={`/browse?q=${encodeURIComponent(t)}`}>
                     {t}
                   </Link>
                 ))}

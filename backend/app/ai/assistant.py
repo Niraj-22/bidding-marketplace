@@ -21,7 +21,7 @@ from app.services import catalogue
 
 log = logging.getLogger("ai.assistant")
 TOP_K = 6
-CITE = re.compile(r"\[#(\d+)\]")
+CITE = re.compile(r"[\[\u3010(]\s*#\s*(\d+)\s*[\]\u3011)]")  # [#6], [ #6 ], (#6) and the full-width form some models emit
 
 SYSTEM = (
     "You are the shopping assistant of an online marketplace with fixed-price items and auctions. "
@@ -29,6 +29,7 @@ SYSTEM = (
     "Never mention an item that is not in the list and never invent prices, stock or specifications. "
     "For an auction, say it is an auction and quote the current or starting bid from the list. "
     "If nothing in the list fits, say so in one sentence and suggest how to rephrase. "
+    "Write plain text only: no markdown, no bullets, no bold. Cite exactly like [#12], with no spaces. "
     "Keep it under 110 words, friendly and concrete."
 )
 

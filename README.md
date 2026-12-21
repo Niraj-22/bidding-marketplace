@@ -38,7 +38,7 @@ Re-seed for fresh timings any time: `docker compose exec api python -m app.seed 
 
 ```bash
 docker compose up -d db
-cd backend && uv sync && uv run pytest        # 58 tests, ~25 s
+cd backend && uv sync && uv run pytest        # 78 tests, ~25 s
 # or, without installing anything locally:
 docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:marketplace@db:5432/postgres api pytest
 ```
@@ -156,12 +156,14 @@ clients on the same worker) with no extra infrastructure. The client falls back 
 
 ## AI features
 
-Three features, each visible in the UI and driven by live catalogue data:
+Five features, each visible in the UI and driven by live catalogue data:
 
 | Feature | How it works | When the model is down |
 |---|---|---|
 | **Natural-language search** ("red leather sofa under 50k") | LLM -> validated JSON filters (category, price range, listing type) + the descriptive remainder; the remainder is embedded and ranked by cosine distance in pgvector, filters applied in SQL | filters read by rules (regex for `under 50k`, `2 lakh`...), semantic ranking kept; if embeddings fail too: keyword search. A notice says which path ran |
 | **Price & bid guidance** (buyer: "is this bid low/fair/high?"; seller: suggested starting price) | Comparable finished auctions and fixed-price items are fetched by embedding similarity; **median / quartiles are computed in code**; the LLM judges using only those rows and must cite real comparable ids | verdict computed by rule from the same statistics and labelled "computed from comparable sales" |
+| **Shopping assistant** (streaming chat) | Retrieval-augmented generation: the question is embedded, the closest *active* listings are fetched, and only those (with their ids) are given to the model, which must cite them as `[#12]`. The answer streams token by token over server-sent events. At the end the server sends the retrieved cards and the ids that were *really* cited; the browser turns a `[#id]` into a link only if it is in that verified set, so an invented item cannot be presented as real | the closest matches are still returned, labelled as search-only |
+| **Seller listing assistant** | Rough notes in, a draft title, description, category and tags out (validated JSON). The prompt forbids inventing materials, sizes or condition; an invented category is dropped; the seller edits everything before publishing | a plain draft built from the seller's own words, labelled as not AI |
 | **Similar items** | pgvector nearest neighbours, same category first | no LLM involved; works offline |
 
 Rules applied to every feature:
@@ -213,7 +215,7 @@ A self-hosted model on a rented GPU is configured the same way (`LLM_PROVIDER=op
 
 ## Tests
 
-`cd backend && uv run pytest` — 58 tests against a real Postgres (row locks and constraints can only be
+`cd backend && uv run pytest` — 78 tests against a real Postgres (row locks and constraints can only be
 proven on a real database): increment rule, closed/not-started auctions, 20 simultaneous identical bids, mixed concurrent
 bids, bid-vs-close race, anti-sniping (including repeated), reserve and closing, proxy bidding, no-oversell checkout
 (10 buyers, 1 item), all-or-nothing carts, Buy-Now races, and every AI path with fake providers (valid, repaired,
@@ -233,12 +235,11 @@ invalid and unavailable output; hallucinated comparables; each fallback).
 - **Placeholder pictures** are generated SVGs so the demo works offline; sellers can paste real image URLs.
 - **Embeddings in-process** (fastembed) rather than an API: no key, offline, fast for a catalogue this size. At large scale
   they would move to a worker.
-- **Not built**: image-based listing assistant, shopping chat (RAG), email, payments, shipping.
+- **Not built**: image-based listing assistant (photo to listing), email, real payments, shipping.
 
 ## With one more week
 
-1. Shopping-assistant chat (RAG over the catalogue with citation validation, the same pattern as guidance) and an
-   image-to-listing assistant for sellers using a vision model.
+1. An image-to-listing assistant for sellers using a vision model (the text version already exists), and conversation memory for the shopping assistant beyond the last few turns.
 2. Proper async job queue for embeddings and the closer (so the API can scale to many workers with no sweep contention).
 3. Seller dashboards, edit history/audit log, and automated payout logic.
 4. Observability: tracing of bid latency and AI call latency/cost, with alerts when fallbacks are used.

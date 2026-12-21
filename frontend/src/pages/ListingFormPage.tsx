@@ -101,6 +101,9 @@ export function ListingFormPage() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftMsg, setDraftMsg] = useState<{ kind: "success" | "warn" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     if (existing.data) {
@@ -146,6 +149,32 @@ export function ListingFormPage() {
     if (!value) return undefined;
     if (original && isoToLocalInput(original) === value) return original;
     return localInputToIso(value);
+  };
+
+  /** Turn the seller's rough notes into a draft listing. The seller reviews and edits everything. */
+  const draftFromNotes = async () => {
+    setDraftBusy(true);
+    setDraftMsg(null);
+    try {
+      const d = await api.listingDraft(notes.trim());
+      setForm((f) => ({
+        ...f,
+        title: d.title || f.title,
+        description: d.description || f.description,
+        categoryId: d.category_id ? String(d.category_id) : f.categoryId,
+        tags: d.tags.length ? d.tags.join(", ") : f.tags,
+        specs: Object.keys(d.specs).length ? Object.entries(d.specs).map(([k, v]) => ({ k, v })) : f.specs,
+      }));
+      setDraftMsg(
+        d.source === "ai"
+          ? { kind: "success", text: "Draft added below. It only rewords your notes, so check every detail before you continue." }
+          : { kind: "warn", text: "The AI was unavailable, so this is a simple draft made from your own words. Edit it below." },
+      );
+    } catch (e) {
+      setDraftMsg({ kind: "error", text: errorMessage(e) });
+    } finally {
+      setDraftBusy(false);
+    }
   };
 
   /** Check one step before moving on. Returns the problem to show, or null. */
@@ -276,6 +305,26 @@ export function ListingFormPage() {
       <div hidden={step !== 0}>
       <fieldset className="panel">
         <legend>About the item</legend>
+        <div className="ai-helper">
+          <label htmlFor="notes">
+            <strong>Start from rough notes</strong> <span className="muted">(optional)</span>
+          </label>
+          <textarea
+            id="notes"
+            rows={3}
+            maxLength={1500}
+            value={notes}
+            placeholder={"What it is, how old, what condition, anything you know.\nFor example: old teak side table, two drawers, a few scratches on top"}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+          <div className="row">
+            <button type="button" className="btn" onClick={draftFromNotes} disabled={draftBusy || notes.trim().length < 10}>
+              {draftBusy ? "Writing a draft…" : "Draft the listing"}
+            </button>
+            <span className="hint">Fills the title, description, category and tags. It never adds details you did not write.</span>
+          </div>
+          <div aria-live="polite">{draftMsg && <Banner kind={draftMsg.kind}>{draftMsg.text}</Banner>}</div>
+        </div>
         <div className="field">
           <label htmlFor="title">Title</label>
           <input id="title" required minLength={3} maxLength={200} value={form.title} onChange={(e) => set("title", e.target.value)} />

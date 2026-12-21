@@ -25,7 +25,7 @@ export function OrdersPage() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="No orders yet">
-          <Link to="/">Browse the catalogue</Link>
+          <Link to="/browse">Browse the catalogue</Link>
         </EmptyState>
       )}
       {data && data.length > 0 && (

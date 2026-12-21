@@ -32,9 +32,11 @@ closing, a checkout, and each AI feature. Auctions only live a few minutes after
 | 5:30 | Pay Now with `4242 4242 4242 4242` | Mock gateway; a card ending 0002 is declined |
 | 5:50 | Add a fixed-price item + a Buy-Now item to the cart, checkout, order history | Stock decreases; Buy-Now closes the auction |
 | 6:30 | **Similar items** on a product page | Embeddings, works offline |
-| 6:45 | Admin: create an auction, click **Suggest a starting price** | Seller-side AI, grounded in comparables |
-| 7:15 | Terminal: `uv run pytest` | 58 tests incl. 20 simultaneous identical bids -> exactly 1 accepted |
-| 7:35 | (Optional) local model: switch `LLM_PROVIDER=ollama`, repeat one AI search | Same features on an open-source model, benchmark table in the README |
+| 6:35 | Open **Assistant**, ask "a red leather sofa under 50k" | Streams word by word; every item it names is a verified real listing, shown as a card; unverified ids are never shown as links |
+| 6:50 | **Watch** an auction; have the other window outbid you; open the bell | Notifications are written in the same transaction as the bid |
+| 7:05 | Admin: Create a listing, paste rough notes, **Draft the listing**, then **Suggest a starting price** | Seller-side AI: it only rewords your notes; pricing is grounded in comparable sales |
+| 7:30 | Terminal: `uv run pytest` | 58 tests incl. 20 simultaneous identical bids -> exactly 1 accepted |
+| 7:45 | (Optional) local model: switch `LLM_PROVIDER=ollama`, repeat one AI search | Same features on an open-source model, benchmark table in the README |
 
 ## Tips
 - If the auction you wanted has ended, re-seed again (takes ~15 s).

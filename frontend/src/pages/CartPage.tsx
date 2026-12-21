@@ -37,7 +37,7 @@ export function CartPage() {
       {error && <Banner kind="error">{error}</Banner>}
       {cart.items.length === 0 ? (
         <EmptyState title="Your cart is empty">
-          <Link to="/">Browse the catalogue</Link> to find something.
+          <Link to="/browse">Browse the catalogue</Link> to find something.
         </EmptyState>
       ) : (
         <div className="cart-layout">

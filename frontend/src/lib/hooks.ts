@@ -43,7 +43,7 @@ export function useAsync<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unkno
 
 export function useDocumentTitle(title: string): void {
   useEffect(() => {
-    document.title = title ? `${title} · Marketplace` : "Marketplace";
+    document.title = title ? `${title} · NC Marketplace` : "NC Marketplace";
   }, [title]);
 }
 

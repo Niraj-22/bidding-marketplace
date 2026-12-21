@@ -7,7 +7,9 @@ import type {
   Cart,
   Category,
   Guidance,
+  ListingDraft,
   MyBid,
+  NotificationList,
   Order,
   PricingSuggestion,
   Product,
@@ -97,6 +99,18 @@ export const api = {
     request<User>("/auth/signup", { method: "POST", body: { email, name, password } }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
 
+  updateProfile: (name: string) => request<User>("/auth/me", { method: "PATCH", body: { name } }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/password", { method: "POST", body: { current_password, new_password } }),
+
+  // notifications and watchlist
+  notifications: () => request<NotificationList>("/notifications"),
+  unreadCount: () => request<{ unread: number }>("/notifications/unread-count"),
+  markRead: (ids?: number[]) => request<void>("/notifications/read", { method: "POST", body: { ids: ids ?? null } }),
+  watchlist: () => request<ProductCard[]>("/watchlist"),
+  watch: (id: number) => request<void>(`/watchlist/${id}`, { method: "PUT" }),
+  unwatch: (id: number) => request<void>(`/watchlist/${id}`, { method: "DELETE" }),
+
   // catalogue
   categories: () => request<Category[]>("/categories"),
   products: (
@@ -146,6 +160,8 @@ export const api = {
     request<Product>("/admin/products", { method: "POST", body }),
   updateProduct: (id: number, body: ProductInput) =>
     request<Product>(`/admin/products/${id}`, { method: "PUT", body }),
+  listingDraft: (notes: string) =>
+    request<ListingDraft>("/admin/ai/listing", { method: "POST", body: { notes } }),
   pricingHelper: (body: { title: string; description: string; category_id: number | null }) =>
     request<PricingSuggestion>("/admin/ai/pricing", { method: "POST", body }),
 };

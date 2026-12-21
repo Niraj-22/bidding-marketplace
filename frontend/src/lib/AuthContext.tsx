@@ -8,6 +8,7 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<User>;
   signup: (email: string, name: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
+  setUser: (u: User) => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -49,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, signup, logout }), [user, loading, login, signup, logout]);
+  const value = useMemo(() => ({ user, loading, login, signup, logout, setUser }), [user, loading, login, signup, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

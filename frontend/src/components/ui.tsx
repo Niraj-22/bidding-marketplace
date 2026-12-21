@@ -85,7 +85,7 @@ export function RequireAuth({ children, role }: { children: ReactNode; role?: "a
       <div className="empty">
         <h2>403 — Not allowed</h2>
         <p className="muted">This area is for seller accounts only.</p>
-        <Link className="btn" to="/">
+        <Link className="btn" to="/browse">
           Back to the catalogue
         </Link>
       </div>
