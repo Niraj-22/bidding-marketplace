@@ -51,6 +51,10 @@ export function localInputToIso(v: string): string {
   return d.toISOString();
 }
 
+/** Bump when the generated placeholder artwork changes, so browsers and the CDN refetch it. */
+const MEDIA_VERSION = "2";
+
 export function mediaUrl(url: string | null | undefined): string {
-  return url || "/favicon.svg";
+  if (!url) return "/favicon.svg";
+  return url.startsWith("/media/") ? `${url}?v=${MEDIA_VERSION}` : url;
 }
