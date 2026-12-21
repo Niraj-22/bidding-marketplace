@@ -59,6 +59,10 @@ async def find_comparables(conn, *, category_id: int, vec: str | None, exclude_i
              AND ((p.listing_type = 'fixed' AND p.status = 'active')
                   OR p.status = 'closed_sold')
              AND (CASE WHEN p.listing_type = 'fixed' THEN p.price ELSE p.current_bid END) IS NOT NULL
+             -- a comparable must be in the same category or genuinely close in meaning
+             AND (p.category_id = %(cat)s
+                  OR (%(vec)s::text IS NOT NULL AND p.embedding IS NOT NULL
+                      AND p.embedding <=> %(vec)s::vector <= 0.45))
            ORDER BY (p.category_id <> %(cat)s), dist NULLS LAST, p.id
            LIMIT %(limit)s""",
         {"cat": category_id, "vec": vec, "exclude": exclude_id, "limit": limit},

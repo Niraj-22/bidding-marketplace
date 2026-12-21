@@ -4,7 +4,9 @@ import { mediaUrl } from "../lib/format";
 export function Gallery({ images, title }: { images: string[]; title: string }) {
   const list = images.length ? images : [""];
   const [idx, setIdx] = useState(0);
-  useEffect(() => setIdx(0), [images.join("|")]);
+  useEffect(() => {
+    setIdx(0);
+  }, [images.join("|")]);
   const current = list[Math.min(idx, list.length - 1)];
   return (
     <div className="gallery">

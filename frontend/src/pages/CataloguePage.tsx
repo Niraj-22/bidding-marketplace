@@ -52,7 +52,9 @@ export function CataloguePage() {
   const ai = params.get("ai") === "1";
 
   const [text, setText] = useState(q);
-  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    setText(q);
+  }, [q]);
 
   const cats = useAsync<Category[]>(() => api.categories(), []);
   const categories = cats.data ?? [];

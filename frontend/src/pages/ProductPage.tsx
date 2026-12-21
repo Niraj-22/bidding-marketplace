@@ -28,7 +28,9 @@ function FixedPurchase({ product }: { product: Product }) {
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setQty((q) => Math.min(q, max)), [max]);
+  useEffect(() => {
+    setQty((q) => Math.min(q, max));
+  }, [max]);
 
   const stockText = stock <= 0 ? "Out of stock" : stock <= 5 ? `Only ${stock} left` : "In stock";
   const stockCls = stock <= 0 ? "stock-out" : stock <= 5 ? "stock-low" : "stock-ok";
