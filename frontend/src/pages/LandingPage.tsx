@@ -50,7 +50,9 @@ function Hero({ feature }: { feature: ProductCard | undefined }) {
   return (
     <section className="hero" aria-labelledby="hero-h">
       <div className="hero-copy">
-        <h1 id="hero-h">Rare finds. Bid in real time.</h1>
+        <h1 id="hero-h">
+          <span className="line">Rare finds.</span> <span className="line">Bid in real time.</span>
+        </h1>
         <p className="hero-sub">Live auctions and fixed-price pieces, closed fairly by the server.</p>
         <div className="hero-actions">
           <Link className="btn primary" to="/browse?type=auction&sort=ending_soon">
