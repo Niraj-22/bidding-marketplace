@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, errorMessage } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { dateTime, money } from "../lib/format";
 import type { AdminListing } from "../lib/types";
@@ -14,15 +15,38 @@ const TYPE_LABEL: Record<string, string> = {
 export function AdminPage() {
   useDocumentTitle("Seller dashboard");
   const { data, error, loading, reload } = useAsync<AdminListing[]>(() => api.adminProducts(), []);
+  const [resetting, setResetting] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+
+  async function resetDemo() {
+    if (!window.confirm("Wipe all data and re-seed the demo catalogue? Live auctions will restart with fresh end times.")) return;
+    setResetting(true);
+    setResetMsg(null);
+    try {
+      await api.reseed();
+      setResetMsg("Demo data reset. Auctions now end in about 4 to 10 minutes.");
+      reload();
+    } catch (e) {
+      setResetMsg(errorMessage(e));
+    } finally {
+      setResetting(false);
+    }
+  }
 
   return (
     <div>
       <div className="page-head">
         <h1>Your listings</h1>
-        <Link className="btn primary" to="/admin/new">
-          + New listing
-        </Link>
+        <div className="row-actions">
+          <button className="btn" type="button" onClick={resetDemo} disabled={resetting}>
+            {resetting ? "Resetting…" : "Reset demo data"}
+          </button>
+          <Link className="btn primary" to="/admin/new">
+            + New listing
+          </Link>
+        </div>
       </div>
+      {resetMsg && <p role="status" className="muted">{resetMsg}</p>}
       {loading && <PageLoading />}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     # Seed the demo catalogue automatically when the database is empty.
     seed_on_start: bool = False
+    # Lets an admin re-seed from the UI (fresh auction end times). Demo servers only: it wipes all data.
+    allow_reseed: bool = False
 
     # --- AI (all optional: without them every AI feature falls back, the app still works) ---
     # Providers are chosen by config alone: "groq", "ollama", "openai_compat" or "none".

@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends
 
+from app.config import get_settings
 from app.deps import admin_user, get_conn
+from app.errors import AppError
 from app.schemas import ProductIn
 from app.services import admin as svc
 from app.services.catalogue import get_product
@@ -25,6 +27,17 @@ async def update(product_id: int, body: ProductIn, conn=Depends(get_conn), user=
     await svc.update_product(conn, user, product_id, body)
     await _reindex(conn, product_id)
     return await get_product(conn, product_id, user)
+
+
+@router.post("/reseed")
+async def reseed(_=Depends(admin_user)):
+    """Wipe and re-seed the demo catalogue so the live auctions end within minutes again."""
+    if not get_settings().allow_reseed:
+        raise AppError(403, "reseed_disabled", "Resetting demo data is disabled on this server")
+    from app.seed import seed
+
+    await seed(reset=True)
+    return {"ok": True}
 
 
 async def _reindex(conn, product_id: int) -> None:

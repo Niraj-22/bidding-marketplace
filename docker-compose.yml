@@ -31,6 +31,7 @@ services:
       DATABASE_URL: postgresql://marketplace:marketplace@db:5432/marketplace
       JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-change-me-0123456789}
       SEED_ON_START: ${SEED_ON_START:-true}
+      ALLOW_RESEED: ${ALLOW_RESEED:-true}
       LLM_PROVIDER: ${LLM_PROVIDER:-groq}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}

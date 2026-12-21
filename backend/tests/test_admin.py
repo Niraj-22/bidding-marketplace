@@ -127,3 +127,22 @@ async def test_catalogue_search_filter_and_sort_over_http(client, world):
     assert (await client.get("/api/products", params={"q": "dear"})).json()["total"] == 1
     assert (await client.get("/api/products", params={"category": 2})).json()["total"] == 0
     assert (await client.get("/api/products", params={"max_price": 500})).json()["items"][0]["id"] == cheap
+
+
+# ---------------------------------------------------------------- demo reset
+
+async def test_reseed_is_off_by_default_and_wipes_and_reseeds_when_enabled(world, monkeypatch):
+    from app.config import get_settings
+    from app.routers import admin as admin_router
+
+    monkeypatch.setattr(get_settings(), "allow_reseed", False)
+    with pytest.raises(AppError) as e:
+        await admin_router.reseed(None)
+    assert e.value.status == 403 and e.value.code == "reseed_disabled"
+
+    monkeypatch.setattr(get_settings(), "allow_reseed", True)
+    await make_auction(world.seller, title="Will be wiped")
+    await admin_router.reseed(None)
+    assert (await fetch_one("SELECT count(*) AS n FROM products WHERE title='Will be wiped'"))["n"] == 0
+    assert (await fetch_one("SELECT count(*) AS n FROM products"))["n"] == 44
+    assert (await fetch_one("SELECT count(*) AS n FROM users WHERE role='admin'"))["n"] == 1

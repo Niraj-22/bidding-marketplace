@@ -48,6 +48,12 @@ docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:mark
 `uvicorn app.main:app` (Windows needs the selector event loop for psycopg async; the container avoids this), and
 `cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to :8000).
 
+## Hosted demo
+
+Vercel (React app) + Render (API container) + Neon (Postgres/pgvector), because the API needs a background closer, a long-lived
+`LISTEN` connection and a local embedding model that serverless functions cannot provide. Steps: [docs/deploy.md](docs/deploy.md).
+Hosted demo URL: _not deployed yet_.
+
 ## Architecture
 
 ```

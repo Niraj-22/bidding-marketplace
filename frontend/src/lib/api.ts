@@ -141,6 +141,7 @@ export const api = {
 
   // admin
   adminProducts: () => request<AdminListing[]>("/admin/products"),
+  reseed: () => request<{ ok: boolean }>("/admin/reseed", { method: "POST" }),
   createProduct: (body: ProductInput) =>
     request<Product>("/admin/products", { method: "POST", body }),
   updateProduct: (id: number, body: ProductInput) =>
