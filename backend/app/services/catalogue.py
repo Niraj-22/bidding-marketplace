@@ -114,6 +114,8 @@ def card(r: dict) -> dict:
     out = {k: r[k] for k in (
         "id", "title", "listing_type", "price", "buy_now_price", "starting_price", "current_bid",
         "bid_count", "end_at", "status", "stock", "category", "display_price", "image") if k in r}
+    if r.get("dist") is not None:  # semantic search only: cosine distance, lower = closer
+        out["dist"] = round(float(r["dist"]), 4)
     return out
 
 

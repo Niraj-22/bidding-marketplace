@@ -1,0 +1,94 @@
+"""One HTTP client for every OpenAI-compatible chat endpoint.
+
+Groq, Ollama (local or on a rented GPU), vLLM and LM Studio all speak this protocol, so the
+"providers" below are only presets of base URL, default model and JSON mode.
+"""
+
+import httpx
+
+from app.ai.base import AIUnavailable
+from app.config import Settings
+
+PRESETS = {
+    # json_mode: "schema" = send the JSON schema (server enforces it); "object" = plain JSON mode
+    "groq": dict(base_url="https://api.groq.com/openai/v1", model="llama-3.3-70b-versatile",
+                 json_mode="object"),
+    "ollama": dict(base_url="", model="qwen2.5:3b-instruct", json_mode="schema"),
+    "openai_compat": dict(base_url="", model="", json_mode="schema"),
+}
+
+
+class OpenAICompatLLM:
+    def __init__(self, name: str, base_url: str, model: str, api_key: str, json_mode: str,
+                 timeout: float) -> None:
+        self.name, self.model, self.json_mode = name, model, json_mode
+        self._base = base_url.rstrip("/")
+        self._key = api_key
+        self._timeout = timeout
+
+    async def complete(self, messages: list[dict], *, schema: dict | None = None,
+                       temperature: float = 0.1, max_tokens: int = 700) -> str:
+        body: dict = {"model": self.model, "messages": messages, "temperature": temperature,
+                      "max_tokens": max_tokens}
+        if schema is not None:
+            if self.json_mode == "schema":
+                body["response_format"] = {"type": "json_schema", "json_schema": {
+                    "name": "result", "schema": schema, "strict": True}}
+            else:
+                body["response_format"] = {"type": "json_object"}
+                # json_object mode needs the shape spelled out in the prompt
+                body["messages"] = [*messages[:-1], {**messages[-1], "content": messages[-1]["content"]
+                                    + "\n\nReturn a single JSON object matching this JSON Schema:\n"
+                                    + _compact(schema)}]
+        headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                r = await client.post(f"{self._base}/chat/completions", json=body, headers=headers)
+        except httpx.HTTPError as e:
+            raise AIUnavailable(f"{self.name} unreachable: {type(e).__name__}") from e
+        if r.status_code >= 400:
+            raise AIUnavailable(f"{self.name} returned HTTP {r.status_code}: {r.text[:160]}")
+        try:
+            return r.json()["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, ValueError) as e:
+            raise AIUnavailable(f"{self.name} sent an unexpected response") from e
+
+
+def _compact(schema: dict) -> str:
+    import json
+
+    return json.dumps(schema, separators=(",", ":"))
+
+
+class DisabledLLM:
+    name, model = "none", "none"
+
+    async def complete(self, *a, **k) -> str:
+        raise AIUnavailable("LLM disabled (LLM_PROVIDER=none)")
+
+
+def build_llm(s: Settings):
+    provider = s.llm_provider.lower()
+    if provider == "none":
+        return DisabledLLM()
+    if provider not in PRESETS:
+        raise ValueError(f"unknown LLM_PROVIDER '{provider}' (use groq, ollama, openai_compat, none)")
+    p = PRESETS[provider]
+    base = s.llm_base_url or (s.ollama_base_url if provider == "ollama" else p["base_url"])
+    key = s.groq_api_key if provider == "groq" else s.llm_api_key
+    if provider == "groq" and not key:
+        return _Unconfigured("groq: set GROQ_API_KEY to enable AI features")
+    if not base:
+        return _Unconfigured(f"{provider}: set LLM_BASE_URL")
+    model = s.llm_model or p["model"]
+    if not model:
+        return _Unconfigured(f"{provider}: set LLM_MODEL")
+    return OpenAICompatLLM(provider, base, model, key, p["json_mode"], s.llm_timeout_seconds)
+
+
+class _Unconfigured:
+    def __init__(self, why: str) -> None:
+        self.name, self.model, self._why = "unconfigured", "none", why
+
+    async def complete(self, *a, **k) -> str:
+        raise AIUnavailable(self._why)
