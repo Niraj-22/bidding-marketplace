@@ -23,6 +23,10 @@ from app.errors import AppError, not_found
 
 log = logging.getLogger("ai.guidance")
 
+# Another category only counts as comparable if it is genuinely close. Measured on this catalogue:
+# true look-alikes (two watches) sit at ~0.13-0.14, unrelated items at >= 0.37.
+CROSS_CATEGORY_MAX_DISTANCE = 0.30
+
 
 class BidGuidance(BaseModel):
     verdict: Literal["low", "fair", "high"]
@@ -62,10 +66,11 @@ async def find_comparables(conn, *, category_id: int, vec: str | None, exclude_i
              -- a comparable must be in the same category or genuinely close in meaning
              AND (p.category_id = %(cat)s
                   OR (%(vec)s::text IS NOT NULL AND p.embedding IS NOT NULL
-                      AND p.embedding <=> %(vec)s::vector <= 0.45))
+                      AND p.embedding <=> %(vec)s::vector <= %(near)s))
            ORDER BY (p.category_id <> %(cat)s), dist NULLS LAST, p.id
            LIMIT %(limit)s""",
-        {"cat": category_id, "vec": vec, "exclude": exclude_id, "limit": limit},
+        {"cat": category_id, "vec": vec, "exclude": exclude_id, "limit": limit,
+         "near": CROSS_CATEGORY_MAX_DISTANCE},
     )
     rows = await cur.fetchall()
     for r in rows:

@@ -17,6 +17,16 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("app")
 
 
+async def _warm_embedder() -> None:
+    """Load the embedding model in the background so the first search is not the slow one."""
+    from app.ai.base import AIUnavailable, get_embedder
+
+    try:
+        await get_embedder().embed_query("warm up")
+    except AIUnavailable:
+        pass  # embeddings disabled or unavailable: searches fall back to keywords
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await db.open_pool()
@@ -26,11 +36,13 @@ async def lifespan(_: FastAPI):
 
         await seed_if_empty()
     broadcaster.start()
+    warm = asyncio.create_task(_warm_embedder(), name="warm-embedder")
     closer = asyncio.create_task(run_closer(), name="auction-closer")
     try:
         yield
     finally:
         closer.cancel()
+        warm.cancel()
         await broadcaster.stop()
         await db.close_pool()
 
