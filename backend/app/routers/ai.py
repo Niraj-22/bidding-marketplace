@@ -38,7 +38,8 @@ class PricingIn(BaseModel):
 @router.get("/ai/status")
 async def status():
     llm, emb = get_llm(), get_embedder()
-    return {"llm": {"provider": llm.name, "model": llm.model},
+    models = await llm.list_models() if hasattr(llm, "list_models") else []
+    return {"llm": {"provider": llm.name, "model": llm.model, "available_models": models},
             "embeddings": {"provider": emb.name, "model": emb.model}, "stats": STATS}
 
 

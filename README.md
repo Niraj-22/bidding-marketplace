@@ -52,7 +52,7 @@ docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:mark
 
 Vercel (React app) + Render (API container) + Neon (Postgres/pgvector), because the API needs a background closer, a long-lived
 `LISTEN` connection and a local embedding model that serverless functions cannot provide. Steps: [docs/deploy.md](docs/deploy.md).
-Hosted demo URL: _not deployed yet_.
+Hosted demo URL: _deploying_ (API: https://marketplace-api-o9ex.onrender.com).
 
 ## Architecture
 
@@ -178,7 +178,7 @@ Rules applied to every feature:
   provider, model and call statistics. AI endpoints are rate-limited per IP.
 - **No hard-coded output.** Fallback text is generated from the computed statistics, with the real numbers in it.
 
-**Models.** Chat: Groq-hosted `llama-3.3-70b-versatile` (default, set `LLM_MODEL` to change) or a local
+**Models.** Chat: Groq-hosted `openai/gpt-oss-120b` (default, set `LLM_MODEL` to change) or a local
 `qwen2.5:3b-instruct` via Ollama. Embeddings: `BAAI/bge-small-en-v1.5` (384-d, ONNX via fastembed, runs in the API
 process and is baked into the Docker image, so it needs no key and no internet). The semantic-search distance cutoff
 (0.47) was measured on this catalogue: genuine matches score <= ~0.45, unrelated queries ~0.50.

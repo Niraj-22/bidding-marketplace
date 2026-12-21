@@ -3,7 +3,7 @@
     uv run --project backend python scripts/bench.py groq ollama remote [--runs 1] [--out docs/benchmarks.md]
 
 Targets (all OpenAI-compatible, configured by environment):
-  groq    GROQ_API_KEY              model: BENCH_GROQ_MODEL   (default llama-3.3-70b-versatile)
+  groq    GROQ_API_KEY              model: BENCH_GROQ_MODEL   (default openai/gpt-oss-120b)
   ollama  OLLAMA_BASE_URL           model: BENCH_OLLAMA_MODEL (default qwen2.5:3b-instruct)
   remote  BENCH_REMOTE_URL, BENCH_REMOTE_MODEL, BENCH_REMOTE_KEY  (e.g. vLLM/Ollama on a rented GPU)
 

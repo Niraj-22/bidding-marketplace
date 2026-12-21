@@ -248,3 +248,28 @@ async def test_start_price_guidance_falls_back_to_a_fraction_of_the_median(world
 async def _all(sql):
     async with db.pool().connection() as conn:
         return await (await conn.execute(sql)).fetchall()
+
+
+# ---------------------------------------------------------------- provider request shape
+
+async def test_reasoning_model_gets_low_effort_and_token_headroom(monkeypatch):
+    import httpx
+
+    from app.ai.openai_compat import OpenAICompatLLM
+
+    seen = {}
+
+    async def fake_post(self, url, json=None, headers=None):
+        seen.update(json)
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"choices": [{"message": {"content": "{}"}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    llm = OpenAICompatLLM("groq", "http://x", "openai/gpt-oss-120b", "k", "object", 5)
+    await llm.complete([{"role": "user", "content": "hi"}], schema={"type": "object"}, max_tokens=200)
+    assert seen["reasoning_effort"] == "low" and seen["max_tokens"] >= 1500
+    assert seen["response_format"] == {"type": "json_object"}
+    seen.clear()
+    plain = OpenAICompatLLM("ollama", "http://x", "qwen2.5:3b-instruct", "", "schema", 5)
+    await plain.complete([{"role": "user", "content": "hi"}], max_tokens=200)
+    assert "reasoning_effort" not in seen and seen["max_tokens"] == 200

@@ -11,7 +11,7 @@ from app.config import Settings
 
 PRESETS = {
     # json_mode: "schema" = send the JSON schema (server enforces it); "object" = plain JSON mode
-    "groq": dict(base_url="https://api.groq.com/openai/v1", model="llama-3.3-70b-versatile",
+    "groq": dict(base_url="https://api.groq.com/openai/v1", model="openai/gpt-oss-120b",
                  json_mode="object"),
     "ollama": dict(base_url="", model="qwen2.5:3b-instruct", json_mode="schema"),
     "openai_compat": dict(base_url="", model="", json_mode="schema"),
@@ -30,6 +30,11 @@ class OpenAICompatLLM:
                        temperature: float = 0.1, max_tokens: int = 700) -> str:
         body: dict = {"model": self.model, "messages": messages, "temperature": temperature,
                       "max_tokens": max_tokens}
+        if "gpt-oss" in self.model:
+            # Reasoning model: hidden reasoning tokens count against max_tokens, so keep the effort
+            # low and leave head-room, otherwise the visible JSON answer gets cut off.
+            body["reasoning_effort"] = "low"
+            body["max_tokens"] = max_tokens + 1500
         if schema is not None:
             if self.json_mode == "schema":
                 body["response_format"] = {"type": "json_schema", "json_schema": {
@@ -52,6 +57,18 @@ class OpenAICompatLLM:
             return r.json()["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, ValueError) as e:
             raise AIUnavailable(f"{self.name} sent an unexpected response") from e
+
+
+    async def list_models(self) -> list[str]:
+        """Model ids the server offers (diagnostics only; empty on any error)."""
+        headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"{self._base}/models", headers=headers)
+            r.raise_for_status()
+            return sorted(m["id"] for m in r.json().get("data", []))
+        except (httpx.HTTPError, KeyError, ValueError):
+            return []
 
 
 def _compact(schema: dict) -> str:
