@@ -43,6 +43,11 @@ cd backend && uv sync && uv run pytest        # 58 tests, ~25 s
 docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:marketplace@db:5432/postgres api pytest
 ```
 
+**Development without Docker for the app** (database still in Docker): `docker compose up -d db`, then
+`cd backend && uv sync && uv run python -m app.seed --reset`, run the API from the compose container or with
+`uvicorn app.main:app` (Windows needs the selector event loop for psycopg async; the container avoids this), and
+`cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to :8000).
+
 ## Architecture
 
 ```
@@ -179,7 +184,7 @@ process and is baked into the Docker image, so it needs no key and no internet).
 docker compose --profile local-llm up --build     # also starts Ollama and pulls qwen2.5:3b-instruct + all-minilm
 ```
 
-Everything then runs with no outside services: Postgres, the API, local embeddings, and the local chat model.
+Everything then runs without any outside service: Postgres, the API, local embeddings, and the local chat model. (The offline claim follows from the design - the embedding model is baked into the image and the chat model lives in a Docker volume - but I have not tested it with the network physically disabled.)
 A small model is made reliable with: schema-constrained decoding (`response_format: json_schema`), Pydantic
 validation, one repair retry, then the non-AI fallback. Model tasks are narrow (filter extraction, a three-way
 verdict), which is what small models do well.
