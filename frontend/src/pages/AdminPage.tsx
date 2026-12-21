@@ -4,6 +4,7 @@ import { api, errorMessage } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { dateTime, money } from "../lib/format";
 import type { AdminListing } from "../lib/types";
+import { AccountShell } from "../components/AccountShell";
 import { EmptyState, ErrorState, PageLoading, StatusBadge } from "../components/ui";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -13,7 +14,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export function AdminPage() {
-  useDocumentTitle("Seller dashboard");
+  useDocumentTitle("My listings");
   const { data, error, loading, reload } = useAsync<AdminListing[]>(() => api.adminProducts(), []);
   const [resetting, setResetting] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -34,18 +35,20 @@ export function AdminPage() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <h1>Your listings</h1>
+    <AccountShell
+      title="My listings"
+      subtitle="Items you are selling, with their live bids."
+      actions={
         <div className="row-actions">
           <button className="btn" type="button" onClick={resetDemo} disabled={resetting}>
             {resetting ? "Resetting…" : "Reset demo data"}
           </button>
           <Link className="btn primary" to="/admin/new">
-            + New listing
+            New listing
           </Link>
         </div>
-      </div>
+      }
+    >
       {resetMsg && <p role="status" className="muted">{resetMsg}</p>}
       {loading && <PageLoading />}
       {error && <ErrorState message={error} onRetry={reload} />}
@@ -108,6 +111,6 @@ export function AdminPage() {
           </table>
         </div>
       )}
-    </div>
+    </AccountShell>
   );
 }

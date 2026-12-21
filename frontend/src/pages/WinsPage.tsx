@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { useToast } from "../lib/ToastContext";
 import type { Order } from "../lib/types";
+import { AccountShell } from "../components/AccountShell";
 import { CardForm } from "../components/CardForm";
 import { OrderCard } from "../components/OrderCard";
 import { EmptyState, ErrorState, PageLoading } from "../components/ui";
@@ -15,14 +16,12 @@ export function WinsPage() {
   const [payingId, setPayingId] = useState<number | null>(null);
 
   return (
-    <div>
-      <h1>My wins</h1>
-      <p className="muted">Auctions you have won. Pay to complete the purchase.</p>
+    <AccountShell title="Wins" subtitle="Auctions you have won. Pay to complete the purchase.">
       {loading && <PageLoading />}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="No wins yet">
-          Keep bidding — see <Link to="/bids">your bids</Link> or <Link to="/?type=auction">browse auctions</Link>.
+          Check <Link to="/bids">your bids</Link> or <Link to="/?type=auction&sort=ending_soon">find an auction closing soon</Link>.
         </EmptyState>
       )}
       {data && data.length > 0 && (
@@ -52,11 +51,11 @@ export function WinsPage() {
                     </button>
                   </div>
                 ))}
-              {o.status === "paid" && <div className="paid-note">✓ Paid</div>}
+              {o.status === "paid" && <div className="paid-note">Paid</div>}
             </OrderCard>
           ))}
         </div>
       )}
-    </div>
+    </AccountShell>
   );
 }

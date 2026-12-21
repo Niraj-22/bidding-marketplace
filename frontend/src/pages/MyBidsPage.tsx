@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { mediaUrl, money } from "../lib/format";
 import type { MyBid } from "../lib/types";
+import { AccountShell } from "../components/AccountShell";
 import { Countdown } from "../components/Countdown";
 import { EmptyState, ErrorState, PageLoading, StatusBadge } from "../components/ui";
 
@@ -18,17 +19,16 @@ export function MyBidsPage() {
   const { data, error, loading, reload } = useAsync<MyBid[]>(() => api.myBids(), []);
 
   return (
-    <div>
-      <h1>My bids</h1>
+    <AccountShell title="My bids" subtitle="Every auction you have bid on, and whether you are ahead.">
       {loading && <PageLoading />}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="You haven't bid on anything yet">
-          <Link to="/?type=auction">Browse auctions</Link>
+          <Link to="/?type=auction&sort=ending_soon">Find an auction to bid on</Link>
         </EmptyState>
       )}
       {data && data.length > 0 && (
-        <ul className="list stack">
+        <ul className="ledger">
           {data.map((b) => {
             const st = bidStatus(b);
             const open = st === "leading" || st === "outbid";
@@ -42,10 +42,10 @@ export function MyBidsPage() {
                     {b.title}
                   </Link>
                   <div className="muted small">
-                    Your best bid {money(b.my_best)} · Current {money(b.current_bid)}
+                    Your best bid {money(b.my_best)}. Current {money(b.current_bid)}.
                     {open && b.end_at && (
                       <>
-                        {" "}· Ends in <Countdown endAt={b.end_at} />
+                        {" "}Ends in <Countdown endAt={b.end_at} />.
                       </>
                     )}
                   </div>
@@ -56,6 +56,6 @@ export function MyBidsPage() {
           })}
         </ul>
       )}
-    </div>
+    </AccountShell>
   );
 }

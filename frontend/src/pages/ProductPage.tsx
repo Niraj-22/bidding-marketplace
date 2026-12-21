@@ -54,7 +54,7 @@ function FixedPurchase({ product }: { product: Product }) {
   };
 
   return (
-    <div className="bid-panel">
+    <div className="buy-panel">
       <div className="price-block">
         <div className="label">Price</div>
         <div className="big-price">{money(product.price)}</div>
@@ -115,9 +115,9 @@ function AuctionHeader({
       </div>
       {live && (
         <div className="timer-box">
-          <span className="label">Ends in</span>
+          <span className="label">Time left</span>
           <Countdown endAt={product.end_at} onEnd={onClockEnded} announce className="timer" endedLabel={closing ? "Closing…" : "Ended"} />
-          <div className="muted small">Bids in the last 2 minutes extend the auction by 2 minutes.</div>
+          <p className="timer-note">A bid in the last 2 minutes extends the auction by 2 minutes.</p>
         </div>
       )}
     </div>
@@ -170,7 +170,7 @@ export function ProductPage() {
 
   return (
     <div className="product-page">
-      <nav className="crumbs small" aria-label="Breadcrumb">
+      <nav className="crumbs" aria-label="Breadcrumb">
         <Link to="/">Browse</Link>
         {product.category && (
           <>
@@ -180,9 +180,9 @@ export function ProductPage() {
         )}
       </nav>
 
-      <div className="product-top">
+      <div className="lot">
         <Gallery images={product.images} title={product.title} />
-        <div className="product-main">
+        <div className="lot-side">
           <div className="title-row">
             <h1>{product.title}</h1>
             {isAuction && (
@@ -192,10 +192,10 @@ export function ProductPage() {
               </span>
             )}
           </div>
-          {product.category && <div className="muted">{product.category}</div>}
+          {product.category && <div className="lot-cat">{product.category}</div>}
 
           {isAuction ? (
-            <>
+            <div className="paddle">
               <AuctionHeader product={product} flash={flash} closing={closing} onClockEnded={markClockEnded} />
               <BidPanel
                 product={product}
@@ -205,50 +205,49 @@ export function ProductPage() {
                 onOwnBid={() => (ownBidAt.current = Date.now())}
                 onClockEnded={() => void refresh()}
               />
-            </>
+            </div>
           ) : (
             <FixedPurchase product={product} />
           )}
         </div>
       </div>
 
-      <div className="product-detail">
-        <section className="panel">
-          <h2>Description</h2>
-          <p className="prewrap">{product.description || "No description provided."}</p>
-          {product.tags.length > 0 && (
-            <div className="chips" aria-label="Tags">
-              {product.tags.map((t) => (
-                <Link key={t} className="chip" to={`/?q=${encodeURIComponent(t)}`}>
-                  #{t}
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-        {Object.keys(product.specs).length > 0 && (
-          <section className="panel">
-            <h2>Specifications</h2>
-            <table className="table specs">
-              <tbody>
-                {Object.entries(product.specs).map(([k, v]) => (
-                  <tr key={k}>
-                    <th scope="row">{k}</th>
-                    <td>{v}</td>
-                  </tr>
+      <div className="lot-below">
+        <div>
+          <section className="section">
+            <h2>Description</h2>
+            <p className="prewrap">{product.description || "No description provided."}</p>
+            {product.tags.length > 0 && (
+              <div className="chips" aria-label="Tags">
+                {product.tags.map((t) => (
+                  <Link key={t} className="chip" to={`/?q=${encodeURIComponent(t)}`}>
+                    {t}
+                  </Link>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </section>
+          {Object.keys(product.specs).length > 0 && (
+            <section className="section">
+              <h2>Specifications</h2>
+              <dl className="specs">
+                {Object.entries(product.specs).map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {isAuction && <PriceGuidance key={product.id} productId={product.id} bidCount={bidCount} />}
+        </div>
+        {isAuction && (
+          <div>
+            <BidHistory bids={bids} />
+          </div>
         )}
       </div>
-
-      {isAuction && (
-        <div className="product-detail">
-          <BidHistory bids={bids} />
-          <PriceGuidance key={product.id} productId={product.id} bidCount={bidCount} />
-        </div>
-      )}
 
       <SimilarItems key={product.id} productId={product.id} />
     </div>

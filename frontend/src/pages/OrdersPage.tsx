@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { money } from "../lib/format";
 import type { Order } from "../lib/types";
+import { AccountShell } from "../components/AccountShell";
 import { OrderCard } from "../components/OrderCard";
 import { Banner, EmptyState, ErrorState, PageLoading } from "../components/ui";
 
@@ -13,19 +14,18 @@ export function OrdersPage() {
   const { data, error, loading, reload } = useAsync<Order[]>(() => api.orders(), []);
 
   return (
-    <div>
-      <h1>Your orders</h1>
+    <AccountShell title="Orders" subtitle="Everything you have bought, from the cart or from auction wins.">
       {placed?.placed && (
         <Banner kind="success" live>
-          Payment successful. Order #{placed.placed}
-          {placed.total ? ` (${money(placed.total)})` : ""} is confirmed. Thank you!
+          Payment received. Order #{placed.placed}
+          {placed.total ? ` for ${money(placed.total)}` : ""} is confirmed.
         </Banner>
       )}
       {loading && <PageLoading />}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <EmptyState title="No orders yet">
-          <Link to="/">Start browsing</Link>
+          <Link to="/">Browse the catalogue</Link>
         </EmptyState>
       )}
       {data && data.length > 0 && (
@@ -35,6 +35,6 @@ export function OrdersPage() {
           ))}
         </div>
       )}
-    </div>
+    </AccountShell>
   );
 }

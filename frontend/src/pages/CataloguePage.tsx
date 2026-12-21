@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { money } from "../lib/format";
 import type { AiSearchResult, Category, Interpreted, ProductList } from "../lib/types";
-import { CardSkeletons, ProductCardView } from "../components/ProductCard";
+import { CardSkeletons, ClosingSoon, ProductCardView } from "../components/ProductCard";
 import { Banner, EmptyState, ErrorState } from "../components/ui";
 
 const LIMIT = 12;
@@ -17,7 +17,7 @@ const SORTS: [string, string][] = [
 const TYPES: [string, string][] = [
   ["", "All"],
   ["fixed", "Buy now"],
-  ["auction", "Auctions"],
+  ["auction", "Auction"],
 ];
 
 function interpretedChips(i: Interpreted, categories: Category[]): string[] {
@@ -99,10 +99,14 @@ export function CataloguePage() {
   const pages = aiResult ? 1 : Math.max(1, Math.ceil(total / LIMIT));
   const filtersActive = Boolean(q || category || type || (sort !== "newest"));
 
+  const [railOpen, setRailOpen] = useState(false);
+  const activeCount = [category, type, sort !== "newest" ? sort : ""].filter(Boolean).length;
+  const showClosing = !ai && !q && !category && !type && sort === "newest" && page === 1;
+
   return (
     <div>
-      <section className="catalogue-head">
-        <h1>Find something good</h1>
+      <header className="browse-head">
+        <h1>Browse</h1>
         <form className="search-bar" role="search" onSubmit={submit}>
           <div className="search-input">
             <label className="sr-only" htmlFor="q">
@@ -126,121 +130,146 @@ export function CataloguePage() {
               onChange={(e) => update({ ai: e.target.checked ? "1" : null, q: text.trim() })}
             />
             <span className="switch" aria-hidden="true" />
-            <span>AI search</span>
+            <span>Describe it in plain words</span>
           </label>
         </form>
+        {ai && q.trim() === "" && (
+          <p className="muted small">Mention a material, colour or budget. We read your sentence into filters and match by meaning.</p>
+        )}
+      </header>
 
+      <div className={`browse ${ai ? "solo" : ""}`}>
         {!ai && (
-          <div className="filters">
-            <div className="field">
-              <label htmlFor="f-cat">Category</label>
-              <select id="f-cat" value={category} onChange={(e) => update({ category: e.target.value })}>
-                <option value="">All categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.active_count})
-                  </option>
-                ))}
-              </select>
+          <aside className="rail" aria-label="Filters">
+            <button
+              type="button"
+              className="btn rail-toggle"
+              aria-expanded={railOpen}
+              aria-controls="rail-body"
+              onClick={() => setRailOpen((o) => !o)}
+            >
+              {railOpen ? "Hide filters" : `Filters${activeCount ? ` (${activeCount})` : ""}`}
+            </button>
+            <div id="rail-body" className={`rail-body ${railOpen ? "open" : ""}`}>
+              <div>
+                <h2>Category</h2>
+                <ul className="cat-list">
+                  <li>
+                    <button type="button" className={category === "" ? "active" : ""} onClick={() => update({ category: "" })}>
+                      <span>All categories</span>
+                    </button>
+                  </li>
+                  {categories.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className={category === String(c.id) ? "active" : ""}
+                        aria-pressed={category === String(c.id)}
+                        onClick={() => update({ category: String(c.id) })}
+                      >
+                        <span>{c.name}</span>
+                        <span className="count">{c.active_count}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 id="f-type-l">Sale type</h2>
+                <div className="segmented" role="group" aria-labelledby="f-type-l">
+                  {TYPES.map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className={type === v ? "active" : ""}
+                      aria-pressed={type === v}
+                      onClick={() => update({ type: v })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="f-sort">
+                  <h2 style={{ margin: 0 }}>Sort by</h2>
+                </label>
+                <select id="f-sort" value={sort} onChange={(e) => update({ sort: e.target.value === "newest" ? null : e.target.value })}>
+                  {SORTS.map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {filtersActive && (
+                <button className="btn link-btn" type="button" onClick={() => { setText(""); setParams(new URLSearchParams()); }}>
+                  Clear all filters
+                </button>
+              )}
             </div>
-            <div className="field">
-              <span className="label" id="f-type-l">
-                Listing type
-              </span>
-              <div className="segmented" role="group" aria-labelledby="f-type-l">
-                {TYPES.map(([v, label]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={type === v ? "active" : ""}
-                    aria-pressed={type === v}
-                    onClick={() => update({ type: v })}
-                  >
-                    {label}
-                  </button>
+          </aside>
+        )}
+
+        <section aria-label="Results">
+          {showClosing && <ClosingSoon />}
+
+          {aiResult && (
+            <div className="ai-panel" aria-live="polite">
+              <div className="chips">
+                <span className={`badge ${aiResult.mode === "semantic" ? "badge-ai" : "badge-warn"}`}>
+                  {aiResult.mode === "semantic" && <i className="spark" aria-hidden="true" />}
+                  {aiResult.mode === "semantic" ? "Matched by meaning" : "Keyword fallback"}
+                </span>
+                {interpretedChips(aiResult.interpreted, categories).map((c) => (
+                  <span className="chip" key={c}>
+                    {c}
+                  </span>
                 ))}
               </div>
+              {aiResult.notice && <Banner kind="warn">{aiResult.notice}</Banner>}
             </div>
-            <div className="field">
-              <label htmlFor="f-sort">Sort by</label>
-              <select id="f-sort" value={sort} onChange={(e) => update({ sort: e.target.value === "newest" ? null : e.target.value })}>
-                {SORTS.map(([v, label]) => (
-                  <option key={v} value={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {filtersActive && (
-              <button className="btn link-btn" type="button" onClick={() => { setText(""); setParams(new URLSearchParams()); }}>
-                Clear all
-              </button>
-            )}
-          </div>
-        )}
+          )}
 
-        {ai && q.trim() === "" && (
-          <p className="muted small">Describe what you want in plain words, for example a colour, material and budget.</p>
-        )}
-      </section>
-
-      {aiResult && (
-        <div className="ai-panel" aria-live="polite">
-          <div className="chips">
-            <span className={`badge ${aiResult.mode === "semantic" ? "badge-ai" : "badge-warn"}`}>
-              {aiResult.mode === "semantic" ? "✦ AI search" : "Keyword fallback"}
-            </span>
-            {interpretedChips(aiResult.interpreted, categories).map((c) => (
-              <span className="chip" key={c}>
-                {c}
+          <div className="result-meta" aria-live="polite">
+            {!list.loading && !list.error && data && (
+              <span>
+                <strong>{total}</strong> {total === 1 ? "result" : "results"}
+                {q && <> for “{q}”</>}
               </span>
-            ))}
-          </div>
-          {aiResult.notice && <Banner kind="warn">{aiResult.notice}</Banner>}
-        </div>
-      )}
-
-      <div className="result-meta" aria-live="polite">
-        {!list.loading && !list.error && data && (
-          <span>
-            {total} {total === 1 ? "result" : "results"}
-            {q && (
-              <>
-                {" "}for “{q}”
-              </>
             )}
-          </span>
-        )}
+          </div>
+
+          {list.loading && <CardSkeletons n={8} />}
+          {!list.loading && list.error && <ErrorState message={list.error} onRetry={list.reload} />}
+          {!list.loading && !list.error && data && data.items.length === 0 && (
+            <EmptyState title="Nothing matches yet">
+              Try fewer or different words{ai ? "" : ", or clear the filters"}.
+            </EmptyState>
+          )}
+          {!list.loading && !list.error && data && data.items.length > 0 && (
+            <div className="grid">
+              {data.items.map((c) => (
+                <ProductCardView key={c.id} card={c} />
+              ))}
+            </div>
+          )}
+
+          {!list.loading && !list.error && pages > 1 && (
+            <nav className="pager" aria-label="Pagination">
+              <button className="btn" disabled={page <= 1} onClick={() => update({ page: String(page - 1) }, false)}>
+                Previous
+              </button>
+              <span className="muted">
+                Page {page} of {pages}
+              </span>
+              <button className="btn" disabled={page >= pages} onClick={() => update({ page: String(page + 1) }, false)}>
+                Next
+              </button>
+            </nav>
+          )}
+        </section>
       </div>
-
-      {list.loading && <CardSkeletons n={8} />}
-      {!list.loading && list.error && <ErrorState message={list.error} onRetry={list.reload} />}
-      {!list.loading && !list.error && data && data.items.length === 0 && (
-        <EmptyState title="No items found">
-          Try different words{ai ? "" : " or clear the filters"}.
-        </EmptyState>
-      )}
-      {!list.loading && !list.error && data && data.items.length > 0 && (
-        <div className="grid">
-          {data.items.map((c) => (
-            <ProductCardView key={c.id} card={c} />
-          ))}
-        </div>
-      )}
-
-      {!list.loading && !list.error && pages > 1 && (
-        <nav className="pager" aria-label="Pagination">
-          <button className="btn" disabled={page <= 1} onClick={() => update({ page: String(page - 1) }, false)}>
-            ← Previous
-          </button>
-          <span className="muted">
-            Page {page} of {pages}
-          </span>
-          <button className="btn" disabled={page >= pages} onClick={() => update({ page: String(page + 1) }, false)}>
-            Next →
-          </button>
-        </nav>
-      )}
     </div>
   );
 }

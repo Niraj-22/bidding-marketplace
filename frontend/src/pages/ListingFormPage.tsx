@@ -86,7 +86,7 @@ const num = (s: string): number | undefined => {
 export function ListingFormPage() {
   const { id } = useParams();
   const editing = Boolean(id);
-  useDocumentTitle(editing ? "Edit listing" : "New listing");
+  useDocumentTitle(editing ? "Edit listing" : "Create a listing");
   const nav = useNavigate();
   const { toast } = useToast();
 
@@ -100,6 +100,7 @@ export function ListingFormPage() {
   const [ai, setAi] = useState<PricingSuggestion | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (existing.data) {
@@ -147,8 +148,45 @@ export function ListingFormPage() {
     return localInputToIso(value);
   };
 
+  /** Check one step before moving on. Returns the problem to show, or null. */
+  const problemIn = (n: number): string | null => {
+    if (n === 0) {
+      if (form.title.trim().length < 3) return "Give the item a title of at least 3 characters.";
+      if (!form.categoryId) return "Choose a category.";
+    }
+    if (n === 1) {
+      if (form.type === "fixed") {
+        if (!num(form.price) || (num(form.price) ?? 0) < 1) return "Enter a price.";
+      } else {
+        if (!num(form.startingPrice) || (num(form.startingPrice) ?? 0) < 1) return "Enter a starting price.";
+        if (!num(form.minIncrement) || (num(form.minIncrement) ?? 0) < 1) return "Enter a minimum bid increment.";
+        if (form.type === "auction_buy_now" && !num(form.buyNow)) return "Enter a Buy-Now price.";
+        if (!form.startAt || !form.endAt) return "Set both a start and an end time.";
+      }
+    }
+    return null;
+  };
+  const goTo = (n: number) => {
+    // moving forward means every earlier step must be valid; moving back is always allowed
+    for (let i = 0; i < n; i++) {
+      const p = problemIn(i);
+      if (p) {
+        setError(p);
+        setStep(i);
+        return;
+      }
+    }
+    setError(null);
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (step < 2) {
+      goTo(step + 1); // Enter inside a field advances the step instead of publishing early
+      return;
+    }
     setError(null);
     if (!form.categoryId) {
       setError("Choose a category.");
@@ -209,11 +247,24 @@ export function ListingFormPage() {
   return (
     <form className="listing-form" onSubmit={submit} noValidate>
       <div className="page-head">
-        <h1>{editing ? "Edit listing" : "New listing"}</h1>
+        <div>
+          <h1>{editing ? "Edit listing" : "Create a listing"}</h1>
+          <p>{editing ? "Change what buyers see. Pricing locks once bidding starts." : "Three short steps. Nothing is public until you publish."}</p>
+        </div>
         <Link to="/admin" className="btn">
           Cancel
         </Link>
       </div>
+      <ol className="steps" aria-label="Progress">
+        {["Item", "Pricing", "Review"].map((label, i) => (
+          <li key={label} className={i === step ? "current" : i < step ? "done" : ""}>
+            <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => goTo(i)}>
+              <span className="n">{i + 1}</span>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ol>
       <div role="alert">{error && <Banner kind="error">{error}</Banner>}</div>
       {locked && (
         <Banner kind="warn">
@@ -222,8 +273,9 @@ export function ListingFormPage() {
         </Banner>
       )}
 
+      <div hidden={step !== 0}>
       <fieldset className="panel">
-        <legend>Basics</legend>
+        <legend>About the item</legend>
         <div className="field">
           <label htmlFor="title">Title</label>
           <input id="title" required minLength={3} maxLength={200} value={form.title} onChange={(e) => set("title", e.target.value)} />
@@ -273,12 +325,15 @@ export function ListingFormPage() {
           </div>
         ))}
         <button type="button" className="btn small" onClick={() => set("specs", [...form.specs, { k: "", v: "" }])}>
-          + Add specification
+          Add specification
         </button>
       </fieldset>
+      </div>
+
+      <div hidden={step !== 1}>
 
       <fieldset className="panel" disabled={locked}>
-        <legend>Listing type &amp; pricing</legend>
+        <legend>How it sells</legend>
         <div className="radio-group" role="radiogroup" aria-label="Listing type">
           {(
             [
@@ -309,7 +364,7 @@ export function ListingFormPage() {
           <>
             <div className="ai-helper">
               <button type="button" className="btn" onClick={suggest} disabled={aiBusy || locked || form.title.trim().length < 3 || !form.categoryId}>
-                {aiBusy ? "Thinking…" : "✦ Suggest a starting price"}
+                {aiBusy ? "Checking comparable sales…" : "Suggest a starting price"}
               </button>
               <span className="hint">
                 {form.title.trim().length < 3 || !form.categoryId ? "Add a title and category first." : "Uses comparable past sales."}
@@ -326,7 +381,7 @@ export function ListingFormPage() {
                           Suggested start <strong>{money(ai.suggested_start)}</strong>
                           {ai.suggested_reserve != null && (
                             <>
-                              {" "}· reserve <strong>{money(ai.suggested_reserve)}</strong>
+                              {", "}reserve <strong>{money(ai.suggested_reserve)}</strong>
                             </>
                           )}
                         </p>
@@ -390,13 +445,54 @@ export function ListingFormPage() {
         </fieldset>
       )}
 
+      </div>
+
+      <div hidden={step !== 2} className="review">
+        <fieldset className="panel">
+          <legend>Review and publish</legend>
+          <dl>
+            <div><dt>Title</dt><dd>{form.title || "—"}</dd></div>
+            <div><dt>Category</dt><dd>{(cats.data ?? []).find((c) => String(c.id) === form.categoryId)?.name ?? "—"}</dd></div>
+            <div><dt>Sale type</dt><dd>{form.type === "fixed" ? "Fixed price" : form.type === "auction" ? "Auction" : "Auction with Buy-Now"}</dd></div>
+            {form.type === "fixed" ? (
+              <>
+                <div><dt>Price</dt><dd>{money(num(form.price))}</dd></div>
+                <div><dt>In stock</dt><dd>{form.stock || "0"}</dd></div>
+              </>
+            ) : (
+              <>
+                <div><dt>Starting price</dt><dd>{money(num(form.startingPrice))}</dd></div>
+                <div><dt>Minimum increment</dt><dd>{money(num(form.minIncrement))}</dd></div>
+                {num(form.reserve) ? <div><dt>Reserve (hidden)</dt><dd>{money(num(form.reserve))}</dd></div> : null}
+                {form.type === "auction_buy_now" && <div><dt>Buy-Now price</dt><dd>{money(num(form.buyNow))}</dd></div>}
+                <div><dt>Starts</dt><dd>{form.startAt ? new Date(form.startAt).toLocaleString() : "—"}</dd></div>
+                <div><dt>Ends</dt><dd>{form.endAt ? new Date(form.endAt).toLocaleString() : "—"}</dd></div>
+              </>
+            )}
+            <div><dt>Pictures</dt><dd>{form.images.trim() ? `${form.images.split("\n").filter((l) => l.trim()).length} added` : "A placeholder will be used"}</dd></div>
+          </dl>
+        </fieldset>
+      </div>
+
       <div className="row form-actions">
-        <button className="btn primary" disabled={busy}>
-          {busy ? "Saving…" : editing ? "Save changes" : "Create listing"}
-        </button>
-        <Link to="/admin" className="btn">
-          Cancel
-        </Link>
+        {step > 0 ? (
+          <button type="button" className="btn" onClick={() => goTo(step - 1)}>
+            Back
+          </button>
+        ) : (
+          <Link to="/admin" className="btn">
+            Cancel
+          </Link>
+        )}
+        {step < 2 ? (
+          <button type="button" className="btn primary" onClick={() => goTo(step + 1)}>
+            Continue
+          </button>
+        ) : (
+          <button className="btn live" disabled={busy}>
+            {busy ? "Publishing…" : editing ? "Save changes" : "Publish listing"}
+          </button>
+        )}
       </div>
     </form>
   );

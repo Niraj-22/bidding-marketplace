@@ -9,6 +9,7 @@ const VERDICT: Record<string, { label: string; cls: string; hint: string }> = {
   fair: { label: "Fair", cls: "verdict-fair", hint: "In line with comparable items" },
   high: { label: "High", cls: "verdict-high", hint: "Priced above comparable items" },
 };
+const SCALE = ["low", "fair", "high"] as const;
 
 export function ComparableList({ items }: { items: Comparable[] }) {
   if (!items.length) return null;
@@ -20,7 +21,7 @@ export function ComparableList({ items }: { items: Comparable[] }) {
           <li key={c.id}>
             <Link to={`/p/${c.id}`}>{c.title}</Link>
             <span>
-              {money(c.price)} <span className="muted small">· {c.kind.replace(/_/g, " ")}</span>
+              {money(c.price)} <span className="muted small">{c.kind.replace(/_/g, " ")}</span>
             </span>
           </li>
         ))}
@@ -33,8 +34,8 @@ export function StatsLine({ stats }: { stats: PriceStats | null }) {
   if (!stats || !stats.n || stats.median === null) return null;
   return (
     <p className="stats-line small">
-      Based on {stats.n} comparable {stats.n === 1 ? "item" : "items"} · median {money(stats.median)}
-      {stats.p25 !== null && stats.p75 !== null && <> · typical range {money(stats.p25)}–{money(stats.p75)}</>}
+      Based on {stats.n} comparable {stats.n === 1 ? "item" : "items"}. Median {money(stats.median)}
+      {stats.p25 !== null && stats.p75 !== null && <>, typical range {money(stats.p25)} to {money(stats.p75)}</>}.
     </p>
   );
 }
@@ -42,7 +43,7 @@ export function StatsLine({ stats }: { stats: PriceStats | null }) {
 export function SourceNote({ source }: { source: string }) {
   if (source === "statistics")
     return <p className="muted small">Computed from comparable sales (AI explanation unavailable).</p>;
-  if (source === "ai") return <p className="muted small">✦ AI assessment, grounded in comparable sales.</p>;
+  if (source === "ai") return <p className="muted small">AI assessment, grounded in the comparable sales above.</p>;
   return null;
 }
 
@@ -80,7 +81,7 @@ export function PriceGuidance({ productId, bidCount }: { productId: number; bidC
   const v = data?.verdict ? VERDICT[data.verdict] : null;
 
   return (
-    <section className="panel guidance" aria-labelledby="guidance-h">
+    <section className="section guidance" aria-labelledby="guidance-h">
       <h2 id="guidance-h">Is this price fair?</h2>
       {loading && !data && (
         <div aria-hidden="true">
@@ -95,10 +96,16 @@ export function PriceGuidance({ productId, bidCount }: { productId: number; bidC
           {data.source === "none" || !v ? (
             <p className="muted">Not enough comparable data to judge this price yet.</p>
           ) : (
-            <div className="verdict-row">
-              <span className={`verdict ${v.cls}`}>{v.label}</span>
-              <span className="muted">{v.hint}</span>
-            </div>
+            <>
+              <div className="scale" role="img" aria-label={`Price verdict: ${v.label}`}>
+                {SCALE.map((k) => (
+                  <span key={k} className={data.verdict === k ? "on" : ""}>
+                    {VERDICT[k].label}
+                  </span>
+                ))}
+              </div>
+              <p className="verdict-hint">{v.hint}</p>
+            </>
           )}
           {data.reasoning.length > 0 && (
             <ul className="reasons">

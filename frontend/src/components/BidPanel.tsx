@@ -170,7 +170,7 @@ export function BidPanel({ product, hasBid, closing, onChanged, onOwnBid, onCloc
       )}
       {statusLine === "leading" && (
         <div className="status-pill leading" role="status">
-          ✓ You are leading
+          You are leading
         </div>
       )}
       {statusLine === "outbid" && (
@@ -186,7 +186,7 @@ export function BidPanel({ product, hasBid, closing, onChanged, onOwnBid, onCloc
         !isOwner && (
           <>
             <form onSubmit={submitBid} className="bid-form">
-              <label htmlFor="bid-amount">Your bid (minimum {money(minNext)})</label>
+              <label htmlFor="bid-amount">Your bid. Minimum {money(minNext)}</label>
               <div className="bid-row">
                 <div className="money-input">
                   <span aria-hidden="true">₹</span>
@@ -203,7 +203,7 @@ export function BidPanel({ product, hasBid, closing, onChanged, onOwnBid, onCloc
                     }}
                   />
                 </div>
-                <button className="btn primary" disabled={busy || closing}>
+                <button className="btn live" disabled={busy || closing}>
                   {busy ? "Placing…" : "Place bid"}
                 </button>
               </div>
