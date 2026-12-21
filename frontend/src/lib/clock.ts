@@ -25,6 +25,10 @@ export function syncFromDateHeader(header: string | null): void {
   if (!Number.isNaN(t)) set(t - Date.now());
 }
 
+export function serverNow(): number {
+  return Date.now() + offset;
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);

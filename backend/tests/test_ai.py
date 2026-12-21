@@ -7,12 +7,11 @@ import math
 import re
 
 import pytest
-from conftest import fetch_one, make_auction, make_fixed
+from conftest import make_auction, make_fixed
 
 from app import db
 from app.ai import base, guidance, indexing, search, similar
 from app.ai.base import AIUnavailable, complete_json
-from app.db import vector_literal
 
 
 class FakeLLM:
@@ -143,7 +142,8 @@ async def test_nl_search_semantic_path_applies_filters_and_ranks(world, llm, emb
     assert res["interpreted"]["max_price"] == 50000
 
 
-async def test_invented_category_is_dropped(world, llm, embedder):
+async def test_invented_category_is_dropped(world, llm, embedder, monkeypatch):
+    monkeypatch.setattr(search, "MAX_DISTANCE", 1.0)  # the bag-of-words fake has a different scale
     await _catalogue(world)
     async with db.pool().connection() as conn:
         await indexing.index_all(conn)

@@ -1,0 +1,89 @@
+import { Link } from "react-router-dom";
+import { api } from "../lib/api";
+import { useAsync, useDocumentTitle } from "../lib/hooks";
+import { dateTime, money } from "../lib/format";
+import type { AdminListing } from "../lib/types";
+import { EmptyState, ErrorState, PageLoading, StatusBadge } from "../components/ui";
+
+const TYPE_LABEL: Record<string, string> = {
+  fixed: "Fixed price",
+  auction: "Auction",
+  auction_buy_now: "Auction + Buy-Now",
+};
+
+export function AdminPage() {
+  useDocumentTitle("Seller dashboard");
+  const { data, error, loading, reload } = useAsync<AdminListing[]>(() => api.adminProducts(), []);
+
+  return (
+    <div>
+      <div className="page-head">
+        <h1>Your listings</h1>
+        <Link className="btn primary" to="/admin/new">
+          + New listing
+        </Link>
+      </div>
+      {loading && <PageLoading />}
+      {error && <ErrorState message={error} onRetry={reload} />}
+      {data && data.length === 0 && (
+        <EmptyState title="No listings yet">Create your first listing to start selling.</EmptyState>
+      )}
+      {data && data.length > 0 && (
+        <div className="table-wrap panel flush">
+          <table className="table admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Title</th>
+                <th scope="col">Type</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="num">
+                  Price / bid
+                </th>
+                <th scope="col" className="num">
+                  Bids
+                </th>
+                <th scope="col">Ends</th>
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((p) => {
+                const auction = p.listing_type !== "fixed";
+                const price = auction ? (p.bid_count > 0 ? p.current_bid : p.starting_price) : p.price;
+                return (
+                  <tr key={p.id}>
+                    <td data-label="Title">
+                      <Link to={`/p/${p.id}`}>{p.title}</Link>
+                    </td>
+                    <td data-label="Type">{TYPE_LABEL[p.listing_type] ?? p.listing_type}</td>
+                    <td data-label="Status">
+                      <StatusBadge status={p.status} />
+                    </td>
+                    <td className="num" data-label="Price / bid">
+                      {money(price)}
+                    </td>
+                    <td className="num" data-label="Bids">
+                      {auction ? p.bid_count : "—"}
+                    </td>
+                    <td data-label="Ends">{auction ? dateTime(p.end_at) : "—"}</td>
+                    <td>
+                      {p.status === "active" ? (
+                        <Link className="btn small" to={`/admin/${p.id}/edit`}>
+                          Edit
+                        </Link>
+                      ) : (
+                        <span className="muted small">Closed</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

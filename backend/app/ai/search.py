@@ -20,7 +20,7 @@ from app.services import catalogue
 
 log = logging.getLogger("ai.search")
 
-MAX_DISTANCE = 0.62  # cosine distance above this is noise, not a match
+MAX_DISTANCE = 0.47  # measured: real matches score <= ~0.45, unrelated queries sit near 0.50
 
 
 class ParsedQuery(BaseModel):

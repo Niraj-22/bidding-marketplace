@@ -10,7 +10,6 @@ import sys
 from datetime import UTC, datetime, timedelta
 
 import psycopg
-import pytest
 import pytest_asyncio
 
 if sys.platform == "win32":  # psycopg's async mode needs the selector loop on Windows

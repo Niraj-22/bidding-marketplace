@@ -30,3 +30,10 @@ asyncio_default_test_loop_scope = "session"
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E501", "UP047", "B905"]  # B008: FastAPI Depends() idiom; E501: long SQL/prose lines are fine
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

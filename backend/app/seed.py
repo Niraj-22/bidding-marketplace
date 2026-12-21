@@ -359,7 +359,7 @@ async def seed(reset: bool = False) -> None:
         log.warning("embedding step skipped (semantic search will use keywords)", exc_info=True)
 
     print("\nSeed complete. Log in with:")
-    for email, name, pw, role in TEST_USERS:
+    for email, _name, pw, role in TEST_USERS:
         print(f"  {role:5s} {email:20s} password: {pw}")
     print("Auctions ending in 4 / 6 / 8 / 9.5 minutes are ready for a live test.\n")
 

@@ -93,6 +93,27 @@ def _round_price(x: float) -> int:
 
 # ---------------------------------------------------------------- buyer: is this bid fair?
 
+BID_SYSTEM = (
+    "You advise a bidder in an online auction. Judge whether the CURRENT price is low, fair or "
+    "high compared with the comparable items provided. Use ONLY the comparables and statistics "
+    "given; do not use outside knowledge of market prices. Items on a different category or "
+    "with a very different description are weaker evidence. Give 2-4 short reasons, each citing "
+    "real rupee figures from the data. 'comparable_ids' must be ids from the list. "
+    "'suggested_max_bid' is a sensible ceiling in rupees (an integer), or null."
+)
+
+
+def bid_prompts(title: str, description: str, current: int, bid_count: int,
+                comps: list[dict], stats: dict) -> tuple[str, str]:
+    user = (f"Item: {title}\nDescription: {description[:400]}\n"
+            f"Current price: Rs {current} ({bid_count} bids so far)\n"
+            f"Comparable items:\n{_comps_block(comps)}\n"
+            f"Statistics over the comparables: median Rs {stats['median']}, "
+            f"25th percentile Rs {stats['p25']}, 75th percentile Rs {stats['p75']}.")
+    return BID_SYSTEM, user
+
+
+
 async def bid_guidance(conn, product_id: int) -> dict:
     p = await (await conn.execute(
         """SELECT p.id, p.title, p.description, p.category_id, p.listing_type, p.current_bid,
@@ -113,19 +134,7 @@ async def bid_guidance(conn, product_id: int) -> dict:
         return {**base, "verdict": None, "source": "none", "suggested_max_bid": None,
                 "reasoning": ["There are no comparable sales in the catalogue yet."]}
 
-    system = (
-        "You advise a bidder in an online auction. Judge whether the CURRENT price is low, fair or "
-        "high compared with the comparable items provided. Use ONLY the comparables and statistics "
-        "given; do not use outside knowledge of market prices. Items on a different category or "
-        "with a very different description are weaker evidence. Give 2-4 short reasons, each citing "
-        "real rupee figures from the data. 'comparable_ids' must be ids from the list. "
-        "'suggested_max_bid' is a sensible ceiling in rupees (an integer), or null."
-    )
-    user = (f"Item: {p['title']}\nDescription: {p['description'][:400]}\n"
-            f"Current price: Rs {current} ({p['bid_count']} bids so far)\n"
-            f"Comparable items:\n{_comps_block(comps)}\n"
-            f"Statistics over the comparables: median Rs {stats['median']}, "
-            f"25th percentile Rs {stats['p25']}, 75th percentile Rs {stats['p75']}.")
+    system, user = bid_prompts(p["title"], p["description"], current, p["bid_count"], comps, stats)
     try:
         g = await complete_json("bid_guidance", [{"role": "system", "content": system},
                                                  {"role": "user", "content": user}], BidGuidance)

@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from psycopg.errors import UniqueViolation
 
 from app.config import get_settings
-from app.errors import AppError, forbidden, not_found
+from app.errors import AppError, not_found
 from app.security import mask_name
 from app.services.closing import close_auction_locked
 from app.services.events import log_email, notify
@@ -69,7 +69,7 @@ async def _record_bid(conn, p: dict, state: dict, bidder_id: int, amount: int, i
             (p["id"], bidder_id, amount, is_proxy),
         )
     except UniqueViolation:  # backstop; unreachable while the row lock is held
-        raise AppError(409, "bid_conflict", "Someone just placed that exact bid. Please bid again.")
+        raise AppError(409, "bid_conflict", "Someone just placed that exact bid. Please bid again.") from None
     row = await cur.fetchone()
     state["current_bid"] = amount
     state["leader_id"] = bidder_id

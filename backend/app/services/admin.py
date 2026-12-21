@@ -77,7 +77,7 @@ async def create_product(conn, seller_id: int, p: ProductIn) -> int:
             images = p.images or [f"/media/placeholder/{row['id']}/0.svg"]
             await _set_images(conn, row["id"], images)
     except CheckViolation as e:
-        raise AppError(422, "invalid_listing", f"Listing rejected by the database: {e.diag.constraint_name}")
+        raise AppError(422, "invalid_listing", f"Listing rejected by the database: {e.diag.constraint_name}") from None
     return row["id"]
 
 
@@ -106,7 +106,7 @@ async def update_product(conn, user: dict, product_id: int, p: ProductIn) -> int
         try:
             await conn.execute(f"UPDATE products SET {sets} WHERE id=%s", [*new.values(), product_id])
         except CheckViolation as e:
-            raise AppError(422, "invalid_listing", f"Listing rejected by the database: {e.diag.constraint_name}")
+            raise AppError(422, "invalid_listing", f"Listing rejected by the database: {e.diag.constraint_name}") from None
         if p.images:
             await _set_images(conn, product_id, p.images)
     return product_id

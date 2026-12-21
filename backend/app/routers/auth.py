@@ -31,7 +31,7 @@ async def signup(body: SignupIn, resp: Response, conn=Depends(get_conn)):
             (body.email, body.name.strip(), hash_password(body.password)),
         )
     except UniqueViolation:
-        raise AppError(409, "email_taken", "An account with this email already exists")
+        raise AppError(409, "email_taken", "An account with this email already exists") from None
     user = await cur.fetchone()
     _set_cookie(resp, user)
     return _public(user)
