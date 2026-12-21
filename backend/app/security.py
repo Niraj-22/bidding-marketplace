@@ -36,7 +36,7 @@ def read_token(token: str) -> int | None:
 
 def mask_name(name: str) -> str:
     """'Rohit' -> 'R***t'. Keeps bidders recognisable to themselves but not to others."""
-    name = name.strip()
+    name = (name.strip().split() or ["?"])[0]  # first name only
     if len(name) <= 2:
         return (name[:1] or "?") + "***"
     return f"{name[0]}***{name[-1]}"
