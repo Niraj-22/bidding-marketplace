@@ -273,3 +273,34 @@ async def test_reasoning_model_gets_low_effort_and_token_headroom(monkeypatch):
     plain = OpenAICompatLLM("ollama", "http://x", "qwen2.5:3b-instruct", "", "schema", 5)
     await plain.complete([{"role": "user", "content": "hi"}], max_tokens=200)
     assert "reasoning_effort" not in seen and seen["max_tokens"] == 200
+
+
+async def test_comparables_exclude_unrelated_items_and_top_up_with_flagged_weak_ones(world, embedder, monkeypatch):
+    from app.ai import guidance as g
+    from app.ai.guidance import find_comparables
+
+    monkeypatch.setattr(g, "CROSS_CATEGORY_MAX_DISTANCE", 0.75)  # the bag-of-words fake has its own scale
+    from app.db import vector_literal
+
+    async with db.pool().connection() as conn:
+        async def closed(title, desc, price, cat):
+            await conn.execute(
+                "INSERT INTO products (seller_id, category_id, title, description, listing_type, starting_price,"
+                " min_increment, start_at, end_at, status, current_bid, leader_id, bid_count, stock)"
+                " VALUES (%s,%s,%s,%s,'auction',100,10, now()-interval '9 days', now()-interval '2 days',"
+                " 'closed_sold', %s, %s, 1, 0)", (world.seller, cat, title, desc, price, world.buyers[0]))
+
+        await closed("Vintage steel watch", "vintage steel automatic watch serviced", 18000, 1)
+        await closed("Vintage gold watch", "vintage gold automatic watch serviced", 36000, 1)
+        await closed("Garden spade", "forged steel garden spade with oak handle", 900, 1)   # same category, unrelated
+        await closed("Red leather sofa", "red leather three seater sofa with oak legs", 46000, 2)  # other category
+        await conn.commit()
+        await indexing.index_all(conn)
+        vec = vector_literal(await embedder.embed_query("vintage steel automatic watch serviced"))
+        comps = await find_comparables(conn, category_id=1, vec=vec, exclude_id=None)
+    titles = [c["title"] for c in comps]
+    assert "Red leather sofa" not in titles                     # unrelated and in another category
+    assert titles[:2] == ["Vintage steel watch", "Vintage gold watch"]
+    spade = next(c for c in comps if c["title"] == "Garden spade")
+    assert spade["weak"] is True                                # topped up to 3, flagged as weak
+    assert not any(c["weak"] for c in comps[:2])

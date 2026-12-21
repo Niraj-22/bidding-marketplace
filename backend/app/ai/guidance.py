@@ -47,9 +47,16 @@ class StartGuidance(BaseModel):
     comparable_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
+MIN_COMPARABLES = 3
+
+
 async def find_comparables(conn, *, category_id: int, vec: str | None, exclude_id: int | None,
                            limit: int = 6) -> list[dict]:
-    """Finished auctions (final price) and fixed-price items, nearest first, same category first."""
+    """Finished auctions (final price) and fixed-price items that are genuinely similar.
+
+    Close = embedding distance <= CROSS_CATEGORY_MAX_DISTANCE, whatever the category. If that leaves
+    fewer than MIN_COMPARABLES, the nearest same-category items top it up, flagged `weak` so the
+    model (and the UI) treat them as weaker evidence. Without embeddings: same category only."""
     cur = await conn.execute(
         """SELECT p.id, p.title, p.listing_type, p.status,
                   CASE WHEN p.listing_type = 'fixed' THEN p.price ELSE p.current_bid END AS price,
@@ -63,19 +70,25 @@ async def find_comparables(conn, *, category_id: int, vec: str | None, exclude_i
              AND ((p.listing_type = 'fixed' AND p.status = 'active')
                   OR p.status = 'closed_sold')
              AND (CASE WHEN p.listing_type = 'fixed' THEN p.price ELSE p.current_bid END) IS NOT NULL
-             -- a comparable must be in the same category or genuinely close in meaning
              AND (p.category_id = %(cat)s
                   OR (%(vec)s::text IS NOT NULL AND p.embedding IS NOT NULL
                       AND p.embedding <=> %(vec)s::vector <= %(near)s))
-           ORDER BY (p.category_id <> %(cat)s), dist NULLS LAST, p.id
-           LIMIT %(limit)s""",
-        {"cat": category_id, "vec": vec, "exclude": exclude_id, "limit": limit,
+           ORDER BY dist NULLS LAST, p.id
+           LIMIT 12""",
+        {"cat": category_id, "vec": vec, "exclude": exclude_id,
          "near": CROSS_CATEGORY_MAX_DISTANCE},
     )
     rows = await cur.fetchall()
     for r in rows:
         r["dist"] = None if r["dist"] is None else round(float(r["dist"]), 3)
-    return rows
+        r["weak"] = False
+    close = [r for r in rows if r["dist"] is None or r["dist"] <= CROSS_CATEGORY_MAX_DISTANCE]
+    if len(close) < MIN_COMPARABLES:
+        extra = [r for r in rows if r not in close and r["same_category"]]
+        for r in extra[: MIN_COMPARABLES - len(close)]:
+            r["weak"] = True
+            close.append(r)
+    return close[:limit]
 
 
 def price_stats(comps: list[dict]) -> dict | None:
@@ -92,7 +105,9 @@ def price_stats(comps: list[dict]) -> dict | None:
 
 
 def _comps_block(comps: list[dict]) -> str:
-    return "\n".join(f"- id {c['id']}: {c['title']} ({c['kind']}) Rs {c['price']}" for c in comps)
+    return "\n".join(
+        f"- id {c['id']}: {c['title']} ({c['kind']}) Rs {c['price']}"
+        + (" [weaker match]" if c.get("weak") else "") for c in comps)
 
 
 def _round_price(x: float) -> int:
