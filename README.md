@@ -38,7 +38,7 @@ Re-seed for fresh timings any time: `docker compose exec api python -m app.seed 
 
 ```bash
 docker compose up -d db
-cd backend && uv sync && uv run pytest        # 46 tests, ~25 s
+cd backend && uv sync && uv run pytest        # 58 tests, ~25 s
 # or, without installing anything locally:
 docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:marketplace@db:5432/postgres api pytest
 ```
@@ -186,14 +186,23 @@ verdict), which is what small models do well.
 
 **Benchmark** (same prompts/schemas/scoring as the app; reproduce with `scripts/bench.py`):
 
-BENCHMARK_PLACEHOLDER
+| Backend | Model | Task | n | Valid JSON (1st try) | Valid (after repair) | p50 | p95 | Accuracy |
+|---|---|---|---|---|---|---|---|---|
+| ollama | `qwen2.5:3b-instruct` | parse | 10 | 100% | 100% | 5.25s | 22.24s | 55% |
+| ollama | `qwen2.5:3b-instruct` | guidance | 6 | 83% | 83% | 29.76s | 43.62s | 40% |
+
+Cold start (first call, model load): ollama: 12.5s
+
+*Measured on a CPU-only laptop with a 3B model: format reliability is excellent, accuracy is modest, a long-prompt call
+takes ~30 s (the app's 12 s timeout would fall back). Details and caveats in [docs/benchmarks.md](docs/benchmarks.md).
+The hosted (Groq) and rented-GPU 7-8B rows are produced by the same script with a key / endpoint and are **not yet filled in**.*
 
 A self-hosted model on a rented GPU is configured the same way (`LLM_PROVIDER=openai_compat`, `LLM_BASE_URL`,
 `LLM_MODEL`); see [`docs/runbook-self-hosted-model.md`](docs/runbook-self-hosted-model.md).
 
 ## Tests
 
-`cd backend && uv run pytest` — 46 tests against a real Postgres (row locks and constraints can only be
+`cd backend && uv run pytest` — 58 tests against a real Postgres (row locks and constraints can only be
 proven on a real database): increment rule, closed/not-started auctions, 20 simultaneous identical bids, mixed concurrent
 bids, bid-vs-close race, anti-sniping (including repeated), reserve and closing, proxy bidding, no-oversell checkout
 (10 buyers, 1 item), all-or-nothing carts, Buy-Now races, and every AI path with fake providers (valid, repaired,

@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://marketplace:marketplace@localhost:5433/marketplace"
-    jwt_secret: str = "dev-insecure-secret-change-me"
+    jwt_secret: str = "dev-insecure-secret-change-me-0123456789"
     jwt_ttl_hours: int = 24 * 7
     cookie_secure: bool = False
 

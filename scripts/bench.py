@@ -91,6 +91,18 @@ async def run_target(name: str, cfg: dict, runs: int) -> dict | None:
     base._llm = llm
     out = {"model": cfg["model"], "tasks": {}}
 
+    # Cold start: the first call may have to load the model into memory (slow on small machines).
+    # Measure it once, with a generous timeout, so it does not pollute the per-task latencies.
+    warm = OpenAICompatLLM(name, cfg["url"], cfg["model"], cfg["key"], cfg["json_mode"], 900.0)
+    t0 = time.perf_counter()
+    try:
+        await warm.complete([{"role": "user", "content": "Reply with the single word: ok"}], max_tokens=5)
+    except AIUnavailable as e:
+        print(f"[{name}] unreachable: {e}")
+        return None
+    out["cold_start_s"] = time.perf_counter() - t0
+    print(f"[{name}] cold start (first call): {out['cold_start_s']:.1f}s", flush=True)
+
     for task in ("parse", "guidance"):
         lat, first, repaired, failed, correct, total_fields = [], 0, 0, 0, 0, 0
         n = 0
@@ -132,7 +144,7 @@ async def run_target(name: str, cfg: dict, runs: int) -> dict | None:
         }
         t = out["tasks"][task]
         print(f"[{name}/{task}] n={n} first-try={t['valid_first_try']:.0%} "
-              f"p50={t['p50_s']:.2f}s p95={t['p95_s']:.2f}s accuracy={t['accuracy']:.0%}")
+              f"p50={t['p50_s']:.2f}s p95={t['p95_s']:.2f}s accuracy={t['accuracy']:.0%}", flush=True)
     return out
 
 
@@ -144,7 +156,8 @@ def table(results: dict) -> str:
             lines.append(f"| {name} | `{r['model']}` | {task} | {t['n']} | {t['valid_first_try']:.0%} | "
                          f"{t['valid_after_repair']:.0%} | {t['p50_s']:.2f}s | {t['p95_s']:.2f}s | "
                          f"{t['accuracy']:.0%} |")
-    return "\n".join(lines)
+    cold = ", ".join(f"{n}: {r['cold_start_s']:.1f}s" for n, r in results.items())
+    return "\n".join(lines) + f"\n\nCold start (first call, model load): {cold}"
 
 
 async def main() -> None:

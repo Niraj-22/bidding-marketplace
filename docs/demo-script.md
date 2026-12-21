@@ -33,7 +33,7 @@ closing, a checkout, and each AI feature. Auctions only live a few minutes after
 | 5:50 | Add a fixed-price item + a Buy-Now item to the cart, checkout, order history | Stock decreases; Buy-Now closes the auction |
 | 6:30 | **Similar items** on a product page | Embeddings, works offline |
 | 6:45 | Admin: create an auction, click **Suggest a starting price** | Seller-side AI, grounded in comparables |
-| 7:15 | Terminal: `uv run pytest` | 46 tests incl. 20 simultaneous identical bids -> exactly 1 accepted |
+| 7:15 | Terminal: `uv run pytest` | 58 tests incl. 20 simultaneous identical bids -> exactly 1 accepted |
 | 7:35 | (Optional) local model: switch `LLM_PROVIDER=ollama`, repeat one AI search | Same features on an open-source model, benchmark table in the README |
 
 ## Tips
