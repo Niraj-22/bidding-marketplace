@@ -2,12 +2,15 @@ import time
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.ai import guidance, search, similar
+from app.ai import assistant, guidance, listing, search, similar
 from app.ai.base import STATS, get_embedder, get_llm
 from app.deps import admin_user, get_conn
 from app.errors import AppError
+from app.schemas import DraftIn
+from app.services import catalogue
 
 router = APIRouter(prefix="/api", tags=["ai"])
 
@@ -62,3 +65,27 @@ async def bid_guidance(product_id: int, conn=Depends(get_conn)):
 async def seller_pricing(body: PricingIn, conn=Depends(get_conn), _=Depends(admin_user)):
     return await guidance.start_price_guidance(
         conn, title=body.title, description=body.description, category_id=body.category_id)
+
+
+class ChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=1200)
+
+
+class ChatIn(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=12)
+
+
+@router.post("/ai/chat", dependencies=[Depends(rate_limit)])
+async def chat(body: ChatIn):
+    """Streamed, catalogue-grounded shopping assistant (server-sent events)."""
+    if body.messages[-1].role != "user":
+        raise AppError(422, "invalid_request", "The last message must come from the user")
+    return StreamingResponse(
+        assistant.answer_stream([m.model_dump() for m in body.messages]),
+        media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/admin/ai/listing", dependencies=[Depends(rate_limit)])
+async def listing_draft(body: DraftIn, conn=Depends(get_conn), _=Depends(admin_user)):
+    return await listing.draft_listing(body.notes.strip(), await catalogue.categories(conn))

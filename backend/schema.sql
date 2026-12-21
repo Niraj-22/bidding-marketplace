@@ -134,3 +134,25 @@ CREATE TABLE IF NOT EXISTS order_items (
     unit_price integer NOT NULL CHECK (unit_price > 0)
 );
 CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
+
+-- A buyer's saved items.
+CREATE TABLE IF NOT EXISTS watchlist (
+    user_id    bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    product_id bigint      NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, product_id)
+);
+
+-- In-app notifications, written in the same transaction as the event they describe
+-- (an outbid bid, an auction closing), so a rolled-back bid never notifies anyone.
+CREATE TABLE IF NOT EXISTS notifications (
+    id         bigserial   PRIMARY KEY,
+    user_id    bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    product_id bigint      REFERENCES products (id) ON DELETE CASCADE,
+    kind       text        NOT NULL
+               CHECK (kind IN ('outbid', 'won', 'lost', 'listing_sold', 'listing_unsold')),
+    message    text        NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    read_at    timestamptz
+);
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);

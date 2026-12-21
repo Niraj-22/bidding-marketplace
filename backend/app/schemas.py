@@ -63,3 +63,20 @@ class ProductIn(BaseModel):
     buy_now_price: int | None = Field(default=None, gt=0)
     start_at: datetime | None = None
     end_at: datetime | None = None
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+
+
+class PasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class ReadIn(BaseModel):
+    ids: list[int] | None = None
+
+
+class DraftIn(BaseModel):
+    notes: str = Field(min_length=10, max_length=1500)

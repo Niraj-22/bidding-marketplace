@@ -4,7 +4,7 @@ from psycopg.errors import UniqueViolation
 from app.config import get_settings
 from app.deps import COOKIE, current_user, get_conn
 from app.errors import AppError
-from app.schemas import LoginIn, SignupIn
+from app.schemas import LoginIn, PasswordIn, ProfileIn, SignupIn
 from app.security import hash_password, make_token, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -58,3 +58,19 @@ async def logout(resp: Response):
 @router.get("/me")
 async def me(user: dict = Depends(current_user)):
     return _public(user)
+
+
+@router.patch("/me")
+async def update_profile(body: ProfileIn, conn=Depends(get_conn), user: dict = Depends(current_user)):
+    cur = await conn.execute(
+        "UPDATE users SET name=%s WHERE id=%s RETURNING id, email, name, role", (body.name.strip(), user["id"]))
+    return _public(await cur.fetchone())
+
+
+@router.post("/password", status_code=204)
+async def change_password(body: PasswordIn, conn=Depends(get_conn), user: dict = Depends(current_user)):
+    row = await (await conn.execute("SELECT password_hash FROM users WHERE id=%s", (user["id"],))).fetchone()
+    if not verify_password(body.current_password, row["password_hash"]):
+        raise AppError(422, "wrong_password", "Your current password is not correct")
+    await conn.execute("UPDATE users SET password_hash=%s WHERE id=%s",
+                       (hash_password(body.new_password), user["id"]))

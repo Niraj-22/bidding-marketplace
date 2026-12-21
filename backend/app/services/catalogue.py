@@ -195,6 +195,18 @@ async def get_product(conn, product_id: int, viewer: dict | None = None) -> dict
         if is_admin and p["seller_id"] == viewer_id:
             out["reserve_price"] = p["reserve_price"]
     out["can_edit"] = bool(is_admin and p["seller_id"] == viewer_id)
+    seller = await (await conn.execute(
+        "SELECT u.name, (SELECT count(*) FROM products x WHERE x.seller_id = u.id AND x.status = 'active') AS live,"
+        " (SELECT count(*) FROM products x WHERE x.seller_id = u.id AND x.status = 'closed_sold') AS sold"
+        " FROM users u WHERE u.id=%s", (p["seller_id"],))).fetchone()
+    parts = seller["name"].split()
+    out["seller"] = {
+        "name": parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else ""),
+        "live_listings": seller["live"], "completed_sales": seller["sold"],
+        "is_you": bool(viewer_id and p["seller_id"] == viewer_id),
+    }
+    out["watching"] = bool(viewer_id and await (await conn.execute(
+        "SELECT 1 FROM watchlist WHERE user_id=%s AND product_id=%s", (viewer_id, product_id))).fetchone())
     return out
 
 

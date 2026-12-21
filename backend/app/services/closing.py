@@ -10,6 +10,7 @@ the same instant either lands before the close (and wins) or is rejected after i
 
 import logging
 
+from app.services import notifications
 from app.services.events import log_email, notify
 
 log = logging.getLogger("closing")
@@ -44,6 +45,10 @@ async def close_auction_locked(conn, p: dict) -> str:
     else:
         status = "closed_unsold"
     await conn.execute("UPDATE products SET status=%s, stock=0 WHERE id=%s", (status, p["id"]))
+    await notifications.notify_outcome(
+        conn, product_id=p["id"], title=p["title"], seller_id=p["seller_id"],
+        sold=status == "closed_sold", winner_id=p["leader_id"] if status == "closed_sold" else None,
+        price=p["current_bid"])
     await notify(
         conn,
         {"product_id": p["id"], "status": status, "current_bid": p["current_bid"],

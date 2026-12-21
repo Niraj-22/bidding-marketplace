@@ -18,6 +18,7 @@ from psycopg.errors import UniqueViolation
 from app.config import get_settings
 from app.errors import AppError, not_found
 from app.security import mask_name
+from app.services import notifications
 from app.services.closing import close_auction_locked
 from app.services.events import log_email, notify
 
@@ -142,6 +143,8 @@ async def _finish(conn, p: dict, state: dict, now, previous_leader: int | None) 
     if previous_leader and previous_leader != state["leader_id"] and previous_leader in names:
         log_email(names[previous_leader]["email"],
                   f"You were outbid on '{p['title']}': now Rs {state['current_bid']}.")
+        await notifications.add(conn, previous_leader, "outbid", p["id"],
+                                f"You were outbid on '{p['title']}'. The bid is now Rs {state['current_bid']}.")
     p["end_at"], p["current_bid"] = end_at, state["current_bid"]
     return {
         "current_bid": state["current_bid"],

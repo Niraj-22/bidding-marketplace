@@ -9,6 +9,7 @@ auction, so a Buy-Now and a bid at the same instant are serialised by the same r
 import logging
 
 from app.errors import AppError, not_found
+from app.services import notifications
 from app.services.events import log_email, notify
 
 log = logging.getLogger("checkout")
@@ -150,6 +151,9 @@ async def checkout(conn, user_id: int, card_number: str) -> dict:
                 await notify(conn, {"product_id": p["id"], "status": "closed_sold",
                                     "current_bid": p["buy_now_price"], "bid_count": p["bid_count"] + 1,
                                     "end_at": p["now"], "bought_now": True})
+                await notifications.notify_outcome(
+                    conn, product_id=p["id"], title=p["title"], seller_id=p["seller_id"], sold=True,
+                    winner_id=user_id, price=p["buy_now_price"])
                 lines.append((p["id"], 1, p["buy_now_price"]))
                 total += p["buy_now_price"]
                 notices.append(p["title"])

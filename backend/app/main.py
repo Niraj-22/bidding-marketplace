@@ -11,7 +11,7 @@ from app.closer import run_closer
 from app.config import get_settings
 from app.errors import AppError
 from app.realtime import broadcaster
-from app.routers import admin, auth, catalogue, media, trading
+from app.routers import account, admin, auth, catalogue, media, trading
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -63,7 +63,7 @@ async def validation_handler(_: Request, exc: RequestValidationError):
     return JSONResponse({"error": {"code": "invalid_request", "message": msg}}, status_code=422)
 
 
-for r in (auth.router, catalogue.router, trading.router, admin.router, media.router):
+for r in (auth.router, catalogue.router, trading.router, account.router, admin.router, media.router):
     app.include_router(r)
 
 try:  # AI routes are optional at import time so the core marketplace never depends on them

@@ -4,6 +4,9 @@ Groq, Ollama (local or on a rented GPU), vLLM and LM Studio all speak this proto
 "providers" below are only presets of base URL, default model and JSON mode.
 """
 
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.ai.base import AIUnavailable
@@ -59,6 +62,37 @@ class OpenAICompatLLM:
             raise AIUnavailable(f"{self.name} sent an unexpected response") from e
 
 
+    async def stream(self, messages: list[dict], *, temperature: float = 0.2,
+                     max_tokens: int = 500) -> AsyncIterator[str]:
+        """Yield the answer as it is generated (server-sent events from the provider)."""
+        body: dict = {"model": self.model, "messages": messages, "temperature": temperature,
+                      "max_tokens": max_tokens, "stream": True}
+        if "gpt-oss" in self.model:
+            body["reasoning_effort"] = "low"
+            body["max_tokens"] = max_tokens + 1500
+        headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(self._timeout, read=self._timeout * 3)) as client:
+                async with client.stream("POST", f"{self._base}/chat/completions", json=body,
+                                         headers=headers) as r:
+                    if r.status_code >= 400:
+                        raise AIUnavailable(f"{self.name} returned HTTP {r.status_code}: "
+                                            f"{(await r.aread()).decode(errors='ignore')[:160]}")
+                    async for line in r.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            delta = json.loads(data)["choices"][0]["delta"].get("content")
+                        except (ValueError, KeyError, IndexError):
+                            continue
+                        if delta:
+                            yield delta
+        except httpx.HTTPError as e:
+            raise AIUnavailable(f"{self.name} stream failed: {type(e).__name__}") from e
+
     async def list_models(self) -> list[str]:
         """Model ids the server offers (diagnostics only; empty on any error)."""
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
@@ -82,6 +116,10 @@ class DisabledLLM:
 
     async def complete(self, *a, **k) -> str:
         raise AIUnavailable("LLM disabled (LLM_PROVIDER=none)")
+
+    async def stream(self, *a, **k):
+        raise AIUnavailable("LLM disabled (LLM_PROVIDER=none)")
+        yield ""  # pragma: no cover  (makes this an async generator)
 
 
 def build_llm(s: Settings):
@@ -109,3 +147,7 @@ class _Unconfigured:
 
     async def complete(self, *a, **k) -> str:
         raise AIUnavailable(self._why)
+
+    async def stream(self, *a, **k):
+        raise AIUnavailable(self._why)
+        yield ""  # pragma: no cover
