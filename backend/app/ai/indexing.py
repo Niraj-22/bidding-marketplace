@@ -18,7 +18,8 @@ async def index_product(conn, product_id: int) -> None:
     row = await (await conn.execute(_SELECT + " WHERE p.id=%s", (product_id,))).fetchone()
     if not row:
         return
-    vec = (await get_embedder().embed_documents([product_text(row)]))[0]
+    await conn.commit()  # do not hold the read transaction open while embedding
+    vec =(await get_embedder().embed_documents([product_text(row)]))[0]
     await conn.execute("UPDATE products SET embedding=%s::vector WHERE id=%s",
                        (vector_literal(vec), product_id))
 
@@ -29,6 +30,9 @@ async def index_all(conn, only_missing: bool = False) -> int:
     )).fetchall()
     if not rows:
         return 0
+    # End the read transaction before the slow part. Embedding can take a minute on a small host,
+    # and an open transaction meanwhile holds table locks that block the demo reset's TRUNCATE.
+    await conn.commit()
     vecs = await get_embedder().embed_documents([product_text(r) for r in rows])
     for r, v in zip(rows, vecs):
         await conn.execute("UPDATE products SET embedding=%s::vector WHERE id=%s",

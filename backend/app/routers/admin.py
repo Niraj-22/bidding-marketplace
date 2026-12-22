@@ -33,11 +33,18 @@ async def update(product_id: int, body: ProductIn, conn=Depends(get_conn), user=
 
 
 @router.get("/reseed/status")
-async def reseed_status(_=Depends(admin_user)):
-    """Seconds into the last reset at which each phase finished, to see where time goes."""
+async def reseed_status(conn=Depends(get_conn), _=Depends(admin_user)):
+    """Seconds into the last reset at which each phase finished, plus the other database sessions
+    (state, wait and age only, never their data) so a lock that stalls a reset can be seen."""
     from app.seed import PROGRESS
 
-    return {"phases": PROGRESS, "background_tasks": len(_background)}
+    cur = await conn.execute(
+        "SELECT pid, state, wait_event_type, wait_event, "
+        "round(extract(epoch FROM now() - xact_start)::numeric, 1) AS xact_age_s, "
+        "left(regexp_replace(query, '\\s+', ' ', 'g'), 60) AS query "
+        "FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() "
+        "ORDER BY xact_start NULLS LAST")
+    return {"phases": PROGRESS, "background_tasks": len(_background), "sessions": await cur.fetchall()}
 
 
 @router.post("/reseed")
