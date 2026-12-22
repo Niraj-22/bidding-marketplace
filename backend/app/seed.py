@@ -350,55 +350,62 @@ async def seed(reset: bool = False, index: bool = True) -> None:
             )).fetchone()
             ghosts.append(r["id"])
 
-        for i, it in enumerate(CATALOGUE):
-            kind = it.get("kind", "fixed")
-            cols = dict(seller_id=seller, category_id=cats[it["cat"]], title=it["title"],
-                        description=it["desc"], specs=json.dumps(it["specs"]), tags=it["tags"],
-                        created_at=now - timedelta(minutes=len(CATALOGUE) - i))
-            if kind == "fixed":
-                cols.update(listing_type="fixed", price=it["price"], stock=it["stock"])
-            else:
-                if kind == "closed":
-                    start = now - timedelta(days=9 + i % 5)
-                    end = now - timedelta(days=2 + i % 5)
+        # One round trip reserves every product id; one pipeline then sends all the inserts together.
+        # Row by row this was ~450 network round trips, which took over a minute against a remote database.
+        product_ids = [r["id"] for r in await (await conn.execute(
+            "SELECT nextval(pg_get_serial_sequence('products', 'id')) AS id FROM generate_series(1, %s)",
+            (len(CATALOGUE),))).fetchall()]
+        async with conn.pipeline():
+            for i, it in enumerate(CATALOGUE):
+                kind = it.get("kind", "fixed")
+                cols = dict(seller_id=seller, category_id=cats[it["cat"]], title=it["title"],
+                            description=it["desc"], specs=json.dumps(it["specs"]), tags=it["tags"],
+                            created_at=now - timedelta(minutes=len(CATALOGUE) - i))
+                if kind == "fixed":
+                    cols.update(listing_type="fixed", price=it["price"], stock=it["stock"])
                 else:
-                    start = now + timedelta(minutes=it["starts_in"]) if "starts_in" in it \
-                        else now - timedelta(days=2)
-                    end = now + timedelta(minutes=it["ends"])
-                cols.update(
-                    listing_type="auction_buy_now" if it.get("buy_now") else "auction", stock=1,
-                    starting_price=it["start"], min_increment=it["inc"],
-                    reserve_price=it.get("reserve"), buy_now_price=it.get("buy_now"),
-                    start_at=start, end_at=end)
-            if it.get("featured"):
-                cols["featured"] = True
-            names = list(cols)
-            pid = (await (await conn.execute(
-                f"INSERT INTO products ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))}) "
-                "RETURNING id", list(cols.values()))).fetchone())["id"]
-            urls = photo_urls(it["title"]) or [f"/media/placeholder/{pid}/{n}.svg" for n in range(3)]
-            for n, url in enumerate(urls):
+                    if kind == "closed":
+                        start = now - timedelta(days=9 + i % 5)
+                        end = now - timedelta(days=2 + i % 5)
+                    else:
+                        start = now + timedelta(minutes=it["starts_in"]) if "starts_in" in it \
+                            else now - timedelta(days=2)
+                        end = now + timedelta(minutes=it["ends"])
+                    cols.update(
+                        listing_type="auction_buy_now" if it.get("buy_now") else "auction", stock=1,
+                        starting_price=it["start"], min_increment=it["inc"],
+                        reserve_price=it.get("reserve"), buy_now_price=it.get("buy_now"),
+                        start_at=start, end_at=end)
+                if it.get("featured"):
+                    cols["featured"] = True
+                pid = cols["id"] = product_ids[i]
+                names = list(cols)
                 await conn.execute(
-                    "INSERT INTO product_images (product_id, url, position) VALUES (%s,%s,%s)", (pid, url, n))
+                    f"INSERT INTO products ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))})",
+                    list(cols.values()))
+                urls = photo_urls(it["title"]) or [f"/media/placeholder/{pid}/{n}.svg" for n in range(3)]
+                for n, url in enumerate(urls):
+                    await conn.execute(
+                        "INSERT INTO product_images (product_id, url, position) VALUES (%s,%s,%s)", (pid, url, n))
 
-            ladder = [(ghosts[g], amt) for g, amt in it.get("bids", [])]
-            if kind == "closed":
-                ladder = [(ghosts[(i + k) % len(ghosts)], amt) for k, amt in enumerate(it["ladder"])]
-            for k, (bidder, amt) in enumerate(ladder):
-                await conn.execute(
-                    "INSERT INTO bids (product_id, bidder_id, amount, created_at) VALUES (%s,%s,%s,%s)",
-                    (pid, bidder, amt, now - timedelta(hours=len(ladder) - k)),
-                )
-            if ladder:
-                status = "closed_sold" if kind == "closed" else "active"
-                await conn.execute(
-                    "UPDATE products SET current_bid=%s, leader_id=%s, bid_count=%s, status=%s, "
-                    "stock=%s WHERE id=%s",
-                    (ladder[-1][1], ladder[-1][0], len(ladder), status,
-                     0 if kind == "closed" else 1, pid),
-                )
-            elif kind == "closed":
-                await conn.execute("UPDATE products SET status='closed_unsold', stock=0 WHERE id=%s", (pid,))
+                ladder = [(ghosts[g], amt) for g, amt in it.get("bids", [])]
+                if kind == "closed":
+                    ladder = [(ghosts[(i + k) % len(ghosts)], amt) for k, amt in enumerate(it["ladder"])]
+                for k, (bidder, amt) in enumerate(ladder):
+                    await conn.execute(
+                        "INSERT INTO bids (product_id, bidder_id, amount, created_at) VALUES (%s,%s,%s,%s)",
+                        (pid, bidder, amt, now - timedelta(hours=len(ladder) - k)),
+                    )
+                if ladder:
+                    status = "closed_sold" if kind == "closed" else "active"
+                    await conn.execute(
+                        "UPDATE products SET current_bid=%s, leader_id=%s, bid_count=%s, status=%s, "
+                        "stock=%s WHERE id=%s",
+                        (ladder[-1][1], ladder[-1][0], len(ladder), status,
+                         0 if kind == "closed" else 1, pid),
+                    )
+                elif kind == "closed":
+                    await conn.execute("UPDATE products SET status='closed_unsold', stock=0 WHERE id=%s", (pid,))
         await conn.commit()
 
     if index:
