@@ -48,11 +48,17 @@ async def reseed_status(conn=Depends(get_conn), _=Depends(admin_user)):
 
 
 @router.post("/reseed")
-async def reseed(_=Depends(admin_user)):
+async def reseed(_=Depends(admin_user), conn=Depends(get_conn)):
     """Wipe and re-seed the demo catalogue so the live auctions end within minutes again."""
     if not get_settings().allow_reseed:
         raise AppError(403, "reseed_disabled", "Resetting demo data is disabled on this server")
     from app.seed import index_products, seed
+
+    # The admin check above read `users` on this request's own connection and left that transaction
+    # open until the response. The reset TRUNCATEs `users`, which needs an exclusive lock, so it
+    # waited on this very request forever. End the transaction first.
+    if conn is not None:
+        await conn.commit()
 
     await seed(reset=True, index=False)  # the catalogue is usable the moment this returns
     # Embeddings take seconds on a small host, so they run after the reply instead of holding

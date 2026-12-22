@@ -131,18 +131,38 @@ async def test_catalogue_search_filter_and_sort_over_http(client, world):
 
 # ---------------------------------------------------------------- demo reset
 
+async def test_reseed_works_through_the_real_route_without_waiting_on_its_own_connection(
+        client, world, monkeypatch):
+    """The route's admin check reads `users` on the request's connection. The reset must not wait on
+    that lock (it did, and timed out on the live site), so run it through HTTP as a real admin."""
+    import time
+
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "allow_reseed", True)
+    await _signup(client, "boss@test.dev")
+    async with db.pool().connection() as conn:
+        await conn.execute("UPDATE users SET role='admin' WHERE email='boss@test.dev'")
+        await conn.commit()
+    started = time.perf_counter()
+    r = await client.post("/api/admin/reseed")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert time.perf_counter() - started < 15  # a self-deadlock would sit until the 20 s lock timeout
+    assert (await fetch_one("SELECT count(*) AS n FROM products"))["n"] == 44
+
+
 async def test_reseed_is_off_by_default_and_wipes_and_reseeds_when_enabled(world, monkeypatch):
     from app.config import get_settings
     from app.routers import admin as admin_router
 
     monkeypatch.setattr(get_settings(), "allow_reseed", False)
     with pytest.raises(AppError) as e:
-        await admin_router.reseed(None)
+        await admin_router.reseed(None, None)
     assert e.value.status == 403 and e.value.code == "reseed_disabled"
 
     monkeypatch.setattr(get_settings(), "allow_reseed", True)
     await make_auction(world.seller, title="Will be wiped")
-    await admin_router.reseed(None)
+    await admin_router.reseed(None, None)
     assert (await fetch_one("SELECT count(*) AS n FROM products WHERE title='Will be wiped'"))["n"] == 0
     assert (await fetch_one("SELECT count(*) AS n FROM products"))["n"] == 44
     assert (await fetch_one("SELECT count(*) AS n FROM users WHERE role='admin'"))["n"] == 1
