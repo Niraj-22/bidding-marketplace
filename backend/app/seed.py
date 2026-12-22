@@ -303,8 +303,28 @@ async def seed_if_empty() -> bool:
     return True
 
 
-async def seed(reset: bool = False) -> None:
+async def index_products() -> None:
+    """Embeddings power semantic search and similar items. Seeding must not fail without them."""
+    try:
+        from app.ai.indexing import index_all
+
+        async with db.pool().connection() as conn:
+            n = await index_all(conn, only_missing=True)
+        log.info("indexed %s products for semantic search", n)
+    except Exception:  # noqa: BLE001
+        log.warning("embedding step skipped (semantic search will use keywords)", exc_info=True)
+
+
+async def seed(reset: bool = False, index: bool = True) -> None:
     now = datetime.now(UTC)
+    # Hash passwords BEFORE touching the database and off the event loop. Argon2 is deliberately
+    # slow (a fraction of a CPU on a free host makes it seconds), and doing it inside the
+    # transaction held the TRUNCATE locks and froze every other request until it finished.
+    def _hash_all() -> tuple[dict[str, str], str]:
+        by_email = {email: hash_password(pw) for email, _n, pw, _r in TEST_USERS}
+        return by_email, hash_password(secrets.token_urlsafe(16))  # one unusable hash for all ghosts
+
+    user_hashes, ghost_hash = await asyncio.to_thread(_hash_all)
     async with db.pool().connection() as conn:
         if reset:
             await conn.execute(
@@ -316,17 +336,17 @@ async def seed(reset: bool = False) -> None:
                 "INSERT INTO categories (name) VALUES (%s) RETURNING id", (name,))).fetchone()
             cats[name] = r["id"]
         uid = {}
-        for email, name, pw, role in TEST_USERS:
+        for email, name, _pw, role in TEST_USERS:
             r = await (await conn.execute(
                 "INSERT INTO users (email, name, password_hash, role) VALUES (%s,%s,%s,%s) RETURNING id",
-                (email, name, hash_password(pw), role))).fetchone()
+                (email, name, user_hashes[email], role))).fetchone()
             uid[email] = r["id"]
         seller = uid["admin@market.dev"]
         ghosts = []
         for g in GHOSTS:
             r = await (await conn.execute(
                 "INSERT INTO users (email, name, password_hash) VALUES (%s,%s,%s) RETURNING id",
-                (f"{g.split()[0].lower()}@ghost.example", g, hash_password(secrets.token_urlsafe(16))),
+                (f"{g.split()[0].lower()}@ghost.example", g, ghost_hash),
             )).fetchone()
             ghosts.append(r["id"])
 
@@ -381,14 +401,8 @@ async def seed(reset: bool = False) -> None:
                 await conn.execute("UPDATE products SET status='closed_unsold', stock=0 WHERE id=%s", (pid,))
         await conn.commit()
 
-    try:  # embeddings power semantic search + similar items; seeding must not fail without them
-        from app.ai.indexing import index_all
-
-        async with db.pool().connection() as conn:
-            n = await index_all(conn)
-        log.info("indexed %s products for semantic search", n)
-    except Exception:  # noqa: BLE001
-        log.warning("embedding step skipped (semantic search will use keywords)", exc_info=True)
+    if index:
+        await index_products()
 
     print("\nSeed complete. Log in with:")
     for email, _name, pw, role in TEST_USERS:

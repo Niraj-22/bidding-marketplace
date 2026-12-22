@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Response
 from psycopg.errors import UniqueViolation
 
@@ -28,7 +30,7 @@ async def signup(body: SignupIn, resp: Response, conn=Depends(get_conn)):
         cur = await conn.execute(
             "INSERT INTO users (email, name, password_hash, role) VALUES (%s,%s,%s,'buyer') "
             "RETURNING id, email, name, role",
-            (body.email, body.name.strip(), hash_password(body.password)),
+            (body.email, body.name.strip(), await asyncio.to_thread(hash_password, body.password)),
         )
     except UniqueViolation:
         raise AppError(409, "email_taken", "An account with this email already exists") from None
@@ -44,7 +46,7 @@ async def login(body: LoginIn, resp: Response, conn=Depends(get_conn)):
         (body.email.strip(),),
     )
     user = await cur.fetchone()
-    if not user or not verify_password(body.password, user["password_hash"]):
+    if not user or not await asyncio.to_thread(verify_password, body.password, user["password_hash"]):
         raise AppError(401, "bad_credentials", "Wrong email or password")
     _set_cookie(resp, user)
     return _public(user)
@@ -70,7 +72,7 @@ async def update_profile(body: ProfileIn, conn=Depends(get_conn), user: dict = D
 @router.post("/password", status_code=204)
 async def change_password(body: PasswordIn, conn=Depends(get_conn), user: dict = Depends(current_user)):
     row = await (await conn.execute("SELECT password_hash FROM users WHERE id=%s", (user["id"],))).fetchone()
-    if not verify_password(body.current_password, row["password_hash"]):
+    if not await asyncio.to_thread(verify_password, body.current_password, row["password_hash"]):
         raise AppError(422, "wrong_password", "Your current password is not correct")
     await conn.execute("UPDATE users SET password_hash=%s WHERE id=%s",
-                       (hash_password(body.new_password), user["id"]))
+                       (await asyncio.to_thread(hash_password, body.new_password), user["id"]))

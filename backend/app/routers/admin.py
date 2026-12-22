@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends
 
 from app.config import get_settings
@@ -8,6 +10,7 @@ from app.services import admin as svc
 from app.services.catalogue import get_product
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+_background: set[asyncio.Task] = set()  # keeps background tasks alive until they finish
 
 
 @router.get("/products")
@@ -34,9 +37,14 @@ async def reseed(_=Depends(admin_user)):
     """Wipe and re-seed the demo catalogue so the live auctions end within minutes again."""
     if not get_settings().allow_reseed:
         raise AppError(403, "reseed_disabled", "Resetting demo data is disabled on this server")
-    from app.seed import seed
+    from app.seed import index_products, seed
 
-    await seed(reset=True)
+    await seed(reset=True, index=False)  # the catalogue is usable the moment this returns
+    # Embeddings take seconds on a small host, so they run after the reply instead of holding
+    # the request open (a long request is what the proxy turns into a 502).
+    task = asyncio.create_task(index_products(), name="reseed-index")
+    _background.add(task)
+    task.add_done_callback(_background.discard)
     return {"ok": True}
 
 
