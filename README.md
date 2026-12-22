@@ -38,7 +38,7 @@ Re-seed for fresh timings any time: `docker compose exec api python -m app.seed 
 
 ```bash
 docker compose up -d db
-cd backend && uv sync && uv run pytest        # 78 tests, ~25 s
+cd backend && uv sync && uv run pytest        # 79 tests, ~25 s
 # or, without installing anything locally:
 docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:marketplace@db:5432/postgres api pytest
 ```
@@ -222,7 +222,7 @@ A self-hosted model on a rented GPU is configured the same way (`LLM_PROVIDER=op
 
 ## Tests
 
-`cd backend && uv run pytest` — 78 tests against a real Postgres (row locks and constraints can only be
+`cd backend && uv run pytest` — 79 tests against a real Postgres (row locks and constraints can only be
 proven on a real database): increment rule, closed/not-started auctions, 20 simultaneous identical bids, mixed concurrent
 bids, bid-vs-close race, anti-sniping (including repeated), reserve and closing, proxy bidding, no-oversell checkout
 (10 buyers, 1 item), all-or-nothing carts, Buy-Now races, and every AI path with fake providers (valid, repaired,
