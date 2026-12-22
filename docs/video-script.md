@@ -1,95 +1,134 @@
-# Recording script: NC Marketplace demo (target 7 to 8 minutes)
+# Recording guide: NC Marketplace demo video (target 6 to 8 minutes)
 
-The brief asks for: browse and search, two browser windows bidding against each other, an auction closing, a checkout, and each AI feature. This script covers all of them in four short takes, so you never fight the auction clocks and can redo any take on its own.
+The brief asks for a 5 to 8 minute screen recording that shows: browse and search, two browser windows bidding against each other, an auction closing, a checkout, and each AI feature.
 
-**Read the "Say" lines in your own words.** They are written to be read aloud as they are, but a natural version in your voice is better. The bold phrases are the ideas that must come across.
+You do **not** need a webcam. Screen plus your voice is enough.
 
-## Before you record (10 minutes)
+The recording is split into **five clips** so you can redo any one of them without touching the others: Take 1, Take 2, Take 3a, Take 3b, Take 4. Record them in this order: 1, 2, reset, 3a, 3b, 4. Each take lists what to cover, what to click, what **not** to click, and a few lines to say. Say them in your own words. The bold phrases are the ideas that must come across, and explaining **why** each choice was made is what gets scored.
 
-1. Open https://bidding-marketplace.vercel.app once and wait for the catalogue. The free server sleeps and takes about a minute to wake.
-2. Two browser windows side by side, each at 100% zoom: a normal window signed in as **Rohit** (`rohit@market.dev` / `Buyer123!`) and a **private window** signed in as **Meera** (`meera@market.dev` / `Buyer123!`). A third tab, signed in as **admin** (`admin@market.dev` / `Admin123!`).
-3. Close chat apps and notifications. Hide the bookmarks bar. Test your microphone.
-4. Record the whole screen with OBS Studio (free), or the Windows Snipping Tool's screen recorder (Win+Shift+R) with the microphone on. Record each take as its own file and join them in Shotcut afterwards.
+## Before you record
 
-**Auction clocks.** After pressing Reset demo data, four auctions end in about 4, 6, 8 and 9.5 minutes (Omega watch, signed novel, gaming laptop, mid-century armchair). The armchair and laptop have no reserve, so they can produce a real winner. Take 3 needs a fresh reset; takes 1, 2 and 4 do not.
+1. Open https://bidding-marketplace.vercel.app and click around until it is responsive. The free server and the free database both sleep when idle, so the first load can take a minute.
+2. Two browser windows side by side: a normal window signed in as **Rohit** (`rohit@market.dev` / `Buyer123!`) and a **private window** signed in as **Meera** (`meera@market.dev` / `Buyer123!`). A third tab signed in as **admin** (`admin@market.dev` / `Admin123!`).
+3. Set browser zoom to about 110%, hide the bookmarks bar, close chat apps, turn on Do Not Disturb, and test the microphone.
+4. Record with OBS Studio, or with the Windows Snipping Tool screen recorder (Win+Shift+R) with the microphone on. Use the same resolution (1080p) for every clip. Save each clip as its own file: `take1.mp4`, `take2.mp4`, `take3a.mp4`, `take3b.mp4`, `take4.mp4`.
+5. **Press "Reset demo data" off camera** (admin tab, My listings) right before Take 1, and again right before Take 3a. Live auctions that have ended disappear from the default listing, so a stale site shows fewer products and may find no sofa.
+
+**Never show on camera:** the `.env` file, the Render, Neon or Groq dashboards, any key or connection string, or the terminal's environment.
+
+**Auction clocks.** After a reset the four short auctions end at about 4, 6, 8 and 9.5 minutes (Omega watch, signed novel, gaming laptop, mid-century armchair). The Omega and the novel have an unmet reserve, so they end unsold. The armchair and the laptop have no reserve, so they can produce a real winner. The Chesterfield sofa runs about 3 hours, so it is safe for the two-window bidding.
 
 ---
 
 ## Take 1: Browse, search and AI (about 2:30)
 
-*Reset demo data first if it is more than an hour since the last reset (so the cover shows the diamond ring).*
+**Cover:** what the product is; landing, browse, filter, sort; keyword search; AI search; the assistant; price guidance and similar items.
 
-**1. Landing page (20 s).** Show the home page, scroll slowly.
-Say: "This is NC Marketplace: fixed-price items and live auctions in one catalogue. The cover is a featured auction with its current bid and time left. Below are categories, live auctions, an Ending soon band, and the shopping assistant. Everything here is real data from the database."
+**Click:**
+1. Landing page: scroll slowly past the featured auction, live auctions and the Ending soon band.
+2. Browse: pick a category, set Sale type to Auction, sort by Ending soon.
+3. Type `sofa` in the header search (it matches the Chesterfield and the red leather sofa).
+4. Switch on "Describe it in plain words" and search `red leather sofa under 50k`. Point at the filter chips and the badge.
+5. Open Assistant and ask `a gift for someone who likes coffee` (it should surface the Espresso Machine). Let it stream, then click a linked item.
+6. On any live auction, scroll to "Is this price fair?" and then Similar items.
+7. Optional, 2 seconds: the footer Credits link.
 
-**2. Browse, filter, sort (30 s).** Click Browse. Pick a category, switch Sale type to Auction, sort by Ending soon. Type "sofa" in search.
-Say: "The catalogue has keyword search, a category filter, and three sorts: newest, price, and ending soon. Auction tiles show the live status, the time left on the photo, and the current bid."
+**Don't:** log in as admin yet, press Reset demo data, or open any dashboard.
 
-**3. AI search (40 s).** Switch on "Describe it in plain words". Search: `red leather sofa under 50k`. Point at the filter chips and the badge.
-Say: "This is the first AI feature. The model reads the sentence into **validated filters**, a category and a price cap, and then I rank by meaning using embeddings in Postgres. The chips show exactly what it understood. If the model is down, it falls back to rules, and then to plain keyword search, and it tells you which one ran."
+**Say, roughly:**
+- "NC Marketplace is a catalogue and bidding marketplace. It has 44 listings in seven categories, fixed price and live auctions. The server enforces every bidding rule, which I show in the next clips."
+- "AI search turns a plain sentence into **validated filters**, a category and a price cap. Those run as SQL, and results are ranked by meaning with embeddings in Postgres. If the model is down it falls back to rules, then to plain keyword search, and the page says which one ran."
+- "The assistant only sees listings retrieved from the database, and the server **verifies every item it names**, so it cannot make products up. Don't read its answer aloud. Let it stream while you talk."
+- "Price guidance: the median and quartiles are **computed in code** from comparable and past sold items. The model only explains them. Similar items use embeddings and no language model, so they work offline."
 
-**4. Shopping assistant (40 s).** Open Assistant. Ask: `a gift for someone who likes coffee`. Let it stream, then click a linked item.
-Say: "The assistant streams its answer. It only sees listings retrieved from the database, and the server **verifies every item it names**. An invented item cannot appear as a link, so it can't make products up."
-
-**5. Price check and similar items (20 s).** Open any live auction. Scroll to "Is this price fair?" and Similar items.
-Say: "On an auction, the price guidance shows low, fair or high with the real comparable sales behind it. **The statistics are computed in code**; the model only explains them. Similar items use embeddings and no language model at all."
+**If the AI is slow or falls back,** say so: "this is the fallback I mentioned." It is part of the demo.
 
 ---
 
 ## Take 2: Two windows bidding (about 2:30)
 
-Open the **Chesterfield sofa** auction (about 3 hours long) in both windows: Rohit on the left, Meera in the private window on the right.
+**Cover:** the minimum-bid rule, live updates, being outbid, the concurrency guarantee, auto-bid.
 
-**6. Minimum bid (20 s).** In Rohit's window, type a bid that is too low and submit.
-Say: "A bid must be at least the current bid plus the minimum increment. The message states the exact minimum. This rule is enforced on the **server**, not in the browser."
+**Click:** open the **Vintage Leather Chesterfield Sofa** in both windows, Rohit on the left and Meera on the right.
+1. Rohit: enter a bid that is too low and submit. Read out the message with the exact minimum.
+2. Rohit: place a valid bid. Look at Meera's window. It updates without a refresh.
+3. Meera: outbid Rohit. Show Rohit's "You've been outbid", then open his bell and Notifications.
+4. Point at the bid history. Bidder names are masked.
+5. Meera: open "Set a maximum", enter a number above the current bid and save. Then have Rohit bid below that maximum and watch the system answer for Meera.
+6. Optional: show `backend/tests/test_bidding.py` in the editor while you explain the concurrency test.
 
-**7. Live update (30 s).** Rohit places a valid bid. Look at Meera's window.
-Say: "Rohit bids, and Meera's window updates without a refresh. That is server-sent events, fed by Postgres LISTEN and NOTIFY, so it works with several servers."
+**Don't:** use Buy-Now, touch the armchair or the laptop, or reset the data.
 
-**8. Outbid and notification (30 s).** Meera outbids. Show Rohit's window flip to "You've been outbid", then open Rohit's bell and Notifications.
-Say: "Rohit now sees he's been outbid, and the notification was written in **the same database transaction as the bid**."
-
-**9. The concurrency guarantee (40 s).** Stay on screen or open the terminal showing `test_bidding.py`.
-Say: "The hard part of this project is two equal bids at the same instant. Each bid first takes a **row lock** on the item, so bids queue and each is checked against the previous result. As a backstop the database has a **unique constraint on item and amount**. I have a test where twenty buyers bid the same amount at once and exactly one is accepted."
-
-**10. Auto-bid (30 s).** In Meera's window open "Set a maximum", enter a max above the current bid, save. Then have Rohit bid manually below that max.
-Say: "This is proxy bidding. Meera sets a private maximum and the system bids for her in minimum steps, up to that number, in the same transaction."
-
----
-
-## Take 3: Anti-sniping, closing and paying (about 3 minutes)
-
-*Press Reset demo data on the admin tab first. Start recording within a minute.*
-
-**11. Anti-sniping (40 s).** Open the **Omega watch** (ends first). When under 2 minutes remain, Rohit bids.
-Say: "If someone bids in the last two minutes, the auction is extended by two minutes. Watch the clock jump. It happens on the server and every viewer's clock moves together."
-
-**12. Closing (60 to 90 s).** Open the **mid-century armchair** (no reserve, ends at about 9.5 minutes). Have Rohit bid while there is time, then wait for it to end while you explain.
-Say: "The **server** closes the auction, never the browser. A background task sweeps every second, and any bid or page view also closes an expired auction, so correctness never depends on the timer. If the reserve is met, the highest bid wins and a pending order is created. Reserve not met means no sale."
-
-**13. Wins and Pay now (30 s).** As Rohit, open Wins and press Pay now with `4242 4242 4242 4242`.
-Say: "The winner finds the item under Wins and pays with a mock gateway. A card ending 0002 is declined, to show the failure path."
-
-*If you run short of time on the closing, record Take 3 twice: once for anti-sniping, once for the armchair after another reset.*
+**Say, roughly:**
+- "A bid must be at least the current bid plus the minimum increment, and this is enforced on the **server**, not in the browser."
+- "Meera's window updates with no refresh. That is server-sent events fed by Postgres LISTEN and NOTIFY. If the stream drops, the page falls back to polling every 2 seconds."
+- "The hard part is two equal bids at the same instant. Each bid first takes a **row lock** on the item, so bids queue and are checked in order. As a backstop the database has a **unique constraint on item and amount**. A test fires twenty identical bids at once and exactly one is accepted."
+- "Auto-bid: a private maximum, and the system raises the bid in minimum steps, in the same transaction."
 
 ---
 
-## Take 4: Checkout, seller side and tests (about 1:30)
+## Take 3a: Anti-sniping (about 1:30)
 
-**14. Checkout (30 s).** As Rohit, add a fixed-price item to the cart, check out with the test card, then open Orders.
-Say: "Checkout is all-or-nothing. Stock is reduced in the same transaction as the order, with a conditional update, so the last item can only be sold once. A test has ten buyers racing for one item."
+**Reset first (off camera).** Start recording about **1 minute 30 seconds after the reset**. The Omega watch ends about 4 minutes after reset, and its last 2 minutes start at about 2:00.
 
-**15. Seller assistant (40 s).** Admin tab: My listings, then New listing. Paste: `old teak side table, two drawers, some scratches on top, bought in the 1990s`. Press Draft the listing. Continue to Pricing and press Suggest a starting price.
-Say: "The listing assistant drafts the title, description, category and tags from rough notes, and it is told never to add a detail the seller didn't write. The price suggestion comes from comparable sales, with the numbers computed in code."
+**Cover:** what anti-sniping is, shown live; why the reserve matters.
 
-**16. Tests and honest close (20 s).** In a terminal: `cd backend` then `uv run pytest`. Show the pass count.
-Say: "Seventy-eight tests pass against a real database, including the concurrent-bid tests. Not done: the formal hosted-model benchmark rows, a test with the network fully off, magic-link login, and browser end-to-end tests. Those are in the README as next steps. Thank you."
+**Click:**
+1. Open the **Omega Seamaster** auction. Show the countdown.
+2. Explain anti-sniping while you wait for the clock to go under 2 minutes.
+3. Under 2 minutes: bid as Meera with the minimum bid. The end time jumps by 2 minutes, in both windows.
+4. In Rohit's window, open the **Mid-Century Armchair** and place **one early bid**. Then leave it alone, so Rohit is the leader when it closes. Stop recording.
+
+**Don't:** bid on the armchair in its last 2 minutes (its end time would extend), or let Meera bid on it.
+
+**Say, roughly:**
+- "If a bid lands in the last two minutes, the auction is extended by two minutes. It happens on the server, so every viewer's clock moves together."
+- "The Omega has a reserve that isn't met, so when it ends it will close unsold."
 
 ---
 
-## Tips
+## Take 3b: Closing, Wins and Pay now (about 1:30)
 
-- If something fails on camera, say so and show the fallback. It demonstrates the design.
-- Say **why** at each choice (why a row lock, why server-sent events). That is what is scored.
-- Keep each take under 3 minutes. Join them in Shotcut and trim pauses, so the final video is 5 to 8 minutes.
-- The full explainer with diagrams, Q&A and glossary is at https://nc-marketplace-guide.vercel.app (chapters 19 and 20 are made for this).
+Start a **new clip** at about **8 minutes 30 seconds after the reset**, when the armchair is about a minute from closing. Use the wait to rest.
+
+**Cover:** the server closes auctions; reserve logic; the winner's order and Pay now.
+
+**Click:**
+1. Show the armchair countdown reaching zero, and the page changing to ended.
+2. Show an unsold one (the Omega) ending with "reserve not met".
+3. As Rohit, open **Wins**, press **Pay now**, and pay with `4242 4242 4242 4242`.
+4. Optional: show that a card ending `0002` is declined.
+
+**Don't:** press Reset demo data, press Buy-Now on the laptop, or refresh nervously.
+
+**Say, roughly:**
+- "The **server** closes the auction, never the browser. A background task sweeps every second, and any bid or page view also closes an expired auction, so correctness never depends on the timer."
+- "If the reserve is met, the highest bid wins and a pending order is created automatically. If not, there is no sale."
+- "The winner pays from Wins through a mock gateway, with the failure path shown by the declined card."
+
+---
+
+## Take 4: Checkout, seller assistant, tests and close (about 1:30)
+
+**Cover:** all-or-nothing checkout, the seller-side AI, the tests, an honest close.
+
+**Click:**
+1. As Rohit, add a fixed-price item to the cart, check out with the test card, open Orders.
+2. Admin tab: My listings, New listing. Paste `old teak side table, two drawers, some scratches on top, bought in the 1990s`, press Draft the listing. Continue to Pricing and press Suggest a starting price.
+3. Terminal: `docker compose up -d db`, then `cd backend` and `uv run pytest`. Show the pass count (78 passed).
+
+**Don't:** show `.env`, run `env` or `printenv`, or open the Render, Neon or Groq dashboards.
+
+**Say, roughly:**
+- "Checkout is all-or-nothing. Stock is reduced in the same transaction as the order with a conditional update, so the last item can only be sold once. A test has ten buyers racing for one item."
+- "The listing assistant drafts the title, description, category and tags from rough notes, and is told never to add a detail the seller didn't write. The price suggestion comes from comparable sales, with the numbers computed in code."
+- "Seventy-eight tests pass against a real database, including the concurrent-bid tests."
+- Honest close: "Not done: the formal hosted-model and GPU benchmark rows, a test with the network fully off, magic-link login, and browser end-to-end tests. They are listed in the README as next steps. Thank you."
+
+---
+
+## Joining the clips
+
+Easiest is Shotcut: drag the five clips onto the timeline in order, trim the dead air (especially the wait in 3a), then File, Export, H.264. Or give the folder to Claude and ask it to join them with ffmpeg. Keep the final video between 5 and 8 minutes. It is too large for email, so upload it to Drive or as an unlisted YouTube link.
+
+The full explainer with diagrams, Q&A and glossary is at https://nc-marketplace-guide.vercel.app (chapters 19 and 20 are written for this).

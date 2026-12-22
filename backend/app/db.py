@@ -21,7 +21,17 @@ async def open_pool(min_size: int = 2, max_size: int = 24) -> AsyncConnectionPoo
             get_settings().database_url,
             min_size=min_size,
             max_size=max_size,
-            kwargs={"row_factory": dict_row},
+            kwargs={
+                "row_factory": dict_row,
+                "connect_timeout": 10,
+                # Neon and Render both drop idle sockets: probe so dead ones are noticed early.
+                "keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3,
+            },
+            # Test each connection as it is handed out, so a socket the host closed while we were
+            # idle is replaced instead of failing a request, and fail fast rather than queue for 30 s.
+            check=AsyncConnectionPool.check_connection,
+            timeout=8,
+            max_idle=120,
             open=False,
         )
         await _pool.open(wait=True, timeout=30)

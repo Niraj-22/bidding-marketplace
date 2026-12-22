@@ -23,6 +23,8 @@ Keep this string secret: it goes only into Render's dashboard, never into the re
 2. When asked, set `DATABASE_URL` (the Neon direct string) and, optionally, `GROQ_API_KEY`. Everything else is preset.
 3. Deploy. The first start builds the image (embedding model baked in), creates the schema and seeds the demo catalogue.
 4. Check `https://<your-service>.onrender.com/api/health` returns `{"ok":true}` and `/api/products` lists 34 items.
+   `/api/health` is liveness only and never touches the database, so a slow database cannot get a healthy API restarted by the
+   host's health check. `/api/ready` also proves the database answers; use it when you want that.
 
 Free-plan behaviour to know: the service sleeps after ~15 minutes without traffic and takes about a minute to wake;
 it has 512 MB RAM (the embedding model fits, but tightly). While asleep the auction closer is paused, but every bid and

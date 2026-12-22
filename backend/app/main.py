@@ -76,6 +76,14 @@ except ImportError:
 
 @app.get("/api/health")
 async def health():
-    async with db.pool().connection() as conn:
-        await conn.execute("SELECT 1")
+    """Liveness only. It must not touch the database: if the host's health check waits on a slow
+    database it restarts a perfectly healthy API, which turns a brief stall into an outage."""
     return {"ok": True}
+
+
+@app.get("/api/ready")
+async def ready():
+    """Readiness: also proves the database answers."""
+    async with db.pool().connection(timeout=4) as conn:
+        await conn.execute("SELECT 1")
+    return {"ok": True, "db": True}
