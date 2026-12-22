@@ -32,6 +32,14 @@ async def update(product_id: int, body: ProductIn, conn=Depends(get_conn), user=
     return await get_product(conn, product_id, user)
 
 
+@router.get("/reseed/status")
+async def reseed_status(_=Depends(admin_user)):
+    """Seconds into the last reset at which each phase finished, to see where time goes."""
+    from app.seed import PROGRESS
+
+    return {"phases": PROGRESS, "background_tasks": len(_background)}
+
+
 @router.post("/reseed")
 async def reseed(_=Depends(admin_user)):
     """Wipe and re-seed the demo catalogue so the live auctions end within minutes again."""

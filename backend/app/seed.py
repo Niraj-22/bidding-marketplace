@@ -12,6 +12,7 @@ import json
 import logging
 import secrets
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -303,6 +304,16 @@ async def seed_if_empty() -> bool:
     return True
 
 
+# Seconds since the last reset started, per phase. Exposed to admins so a slow or stuck reset on a
+# small host can be seen instead of guessed at (GET /api/admin/reseed/status).
+PROGRESS: dict[str, float] = {}
+
+
+def _mark(phase: str, started: float) -> None:
+    PROGRESS[phase] = round(time.perf_counter() - started, 2)
+    log.info("seed phase %s at %.2fs", phase, PROGRESS[phase])
+
+
 async def index_products() -> None:
     """Embeddings power semantic search and similar items. Seeding must not fail without them."""
     try:
@@ -317,6 +328,8 @@ async def index_products() -> None:
 
 async def seed(reset: bool = False, index: bool = True) -> None:
     now = datetime.now(UTC)
+    started = time.perf_counter()
+    PROGRESS.clear()
     # Hash passwords BEFORE touching the database and off the event loop. Argon2 is deliberately
     # slow (a fraction of a CPU on a free host makes it seconds), and doing it inside the
     # transaction held the TRUNCATE locks and froze every other request until it finished.
@@ -325,11 +338,15 @@ async def seed(reset: bool = False, index: bool = True) -> None:
         return by_email, hash_password(secrets.token_urlsafe(16))  # one unusable hash for all ghosts
 
     user_hashes, ghost_hash = await asyncio.to_thread(_hash_all)
+    _mark("hashed_passwords", started)
     async with db.pool().connection() as conn:
         if reset:
+            # Fail fast with a clear error if another session holds a lock, instead of hanging.
+            await conn.execute("SET LOCAL lock_timeout = '20s'")
             await conn.execute(
                 "TRUNCATE users, categories, products, bids, orders, order_items, cart_items, "
                 "proxy_bids, product_images RESTART IDENTITY CASCADE")
+            _mark("truncated", started)
         cats = {}
         for name in CATEGORIES:
             r = await (await conn.execute(
@@ -355,6 +372,7 @@ async def seed(reset: bool = False, index: bool = True) -> None:
         product_ids = [r["id"] for r in await (await conn.execute(
             "SELECT nextval(pg_get_serial_sequence('products', 'id')) AS id FROM generate_series(1, %s)",
             (len(CATALOGUE),))).fetchall()]
+        _mark("users_and_categories", started)
         async with conn.pipeline():
             for i, it in enumerate(CATALOGUE):
                 kind = it.get("kind", "fixed")
@@ -406,7 +424,9 @@ async def seed(reset: bool = False, index: bool = True) -> None:
                     )
                 elif kind == "closed":
                     await conn.execute("UPDATE products SET status='closed_unsold', stock=0 WHERE id=%s", (pid,))
+        _mark("inserts_sent", started)
         await conn.commit()
+    _mark("committed", started)
 
     if index:
         await index_products()
