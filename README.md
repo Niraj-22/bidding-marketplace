@@ -48,6 +48,13 @@ docker compose run --rm -e TEST_ADMIN_DATABASE_URL=postgresql://marketplace:mark
 `uvicorn app.main:app` (Windows needs the selector event loop for psycopg async; the container avoids this), and
 `cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to :8000).
 
+## Photographs
+
+Product pictures are real, openly licensed photographs from Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), self-hosted in
+`frontend/public/photos` and credited one by one on the site's **/credits** page. `scripts/photo_picks.json` lists the chosen files and
+`scripts/fetch_photos.py` downloads them. They show similar real objects, not the exact seeded items, because the listings are demo data.
+A listing without a photo falls back to a generated placeholder. The home-page cover is an editor's pick (a `featured` flag on the listing).
+
 ## Hosted demo
 
 Vercel (React app) + Render (API container) + Neon (Postgres/pgvector), because the API needs a background closer, a long-lived
