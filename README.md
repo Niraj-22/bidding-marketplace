@@ -259,6 +259,6 @@ invalid and unavailable output; hallucinated comparables; each fallback).
 backend/app/   routers/ (HTTP)  services/ (rules)  ai/ (providers, features)  realtime.py  closer.py  seed.py
 backend/schema.sql   backend/tests/
 frontend/src/  pages/  components/  lib/
-scripts/bench.py     docs/ (api.md, demo-script.md, runbook-self-hosted-model.md)
+scripts/bench.py     docs/ (api.md, deploy.md, benchmarks.md, runbook-self-hosted-model.md)
 docker-compose.yml   .env.example
 ```
